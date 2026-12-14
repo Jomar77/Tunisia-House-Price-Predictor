@@ -187,7 +187,7 @@ if not cors_allow_origins:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_allow_origins,
-    allow_credentials=True,
+    allow_credentials=False,  # the API uses no cookies or auth headers
     allow_methods=["*"],
     allow_headers=["*"],
 )
