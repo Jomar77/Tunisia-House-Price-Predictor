@@ -2,10 +2,9 @@ FROM python:3.11-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app \
-    MPLCONFIGDIR=/tmp/matplotlib
+    PYTHONPATH=/app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY backend/ ./backend/
 COPY artifacts/ ./artifacts/
 RUN useradd -u 10001 -m app && chown -R app:app /app
