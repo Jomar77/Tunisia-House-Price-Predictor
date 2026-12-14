@@ -29,7 +29,7 @@ class PredictionRequest(BaseModel):
                     "rooms": 3.0,
                     "bathrooms": 2.0,
                     "age": 5.0,
-                    "location": "Auckland"
+                    "location": "Hammamet"
                 }
             ]
         }
@@ -39,20 +39,26 @@ class PredictionRequest(BaseModel):
 class PredictionResponse(BaseModel):
     """Response schema for price prediction."""
     
-    predicted_price: float = Field(..., description="Predicted price in EUR")
+    predicted_price: float = Field(..., description="Predicted price, in `currency`")
+    currency: str = Field(..., description="ISO 4217 code of predicted_price")
+    location_used: str = Field(..., description="Location the model used ('other' if the input wasn't recognised)")
+    location_matched: bool = Field(..., description="True if the input location is one the model knows")
     inputs: Dict[str, Any] = Field(..., description="Echo of input values")
     
     model_config = {
         "json_schema_extra": {
             "examples": [
                 {
-                    "predicted_price": 950000.0,
+                    "predicted_price": 250000.0,
+                    "currency": "EUR",
+                    "location_used": "Hammamet",
+                    "location_matched": True,
                     "inputs": {
                         "area": 150.0,
                         "rooms": 3.0,
                         "bathrooms": 2.0,
                         "age": 5.0,
-                        "location": "Auckland"
+                        "location": "Hammamet"
                     }
                 }
             ]
@@ -67,6 +73,7 @@ class MetadataResponse(BaseModel):
     supported_locations: List[str] = Field(..., description="Valid location names (UI should hide 'other')")
     model_version: str = Field(..., description="Model artifact version/timestamp")
     n_features: int = Field(..., description="Total number of features")
+    currency: str = Field(..., description="ISO 4217 code of predicted prices")
     
     model_config = {
         "json_schema_extra": {
@@ -75,7 +82,8 @@ class MetadataResponse(BaseModel):
                     "numeric_features": ["area", "rooms", "bathrooms", "age"],
                     "supported_locations": ["Hammamet", "La Marsa", "..."],
                     "model_version": "2026-01-19T00:00:00Z",
-                    "n_features": 64
+                    "n_features": 64,
+                    "currency": "EUR"
                 }
             ]
         }
