@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "trained_at_utc": "2026-01-18T23:33:31.577294+00:00",
+  "currency": "EUR",
   "top_n_locations": 20,
   "rare_location_threshold": 10,
   "numeric_features": [
