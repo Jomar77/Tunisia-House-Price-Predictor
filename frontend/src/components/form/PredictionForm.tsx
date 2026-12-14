@@ -188,6 +188,7 @@ export function PredictionForm() {
                 {loc}
               </option>
             ))}
+            <option value="other">Other area</option>
           </select>
         </div>
 
@@ -216,7 +217,7 @@ export function PredictionForm() {
         <div className="result">
           <h2>Predicted Price</h2>
           <p className="price">
-            TND {mutation.data.predicted_price.toLocaleString(undefined, {
+            {mutation.data.currency} {mutation.data.predicted_price.toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}
@@ -228,7 +229,11 @@ export function PredictionForm() {
               <li>Rooms: {mutation.data.inputs.rooms}</li>
               <li>Bathrooms: {mutation.data.inputs.bathrooms}</li>
               <li>Age: {mutation.data.inputs.age} years</li>
-              <li>Location: {mutation.data.inputs.location}</li>
+              <li>
+                Location: {mutation.data.location_matched
+                  ? mutation.data.location_used
+                  : 'Other area (estimated without a specific location)'}
+              </li>
             </ul>
           </div>
         </div>

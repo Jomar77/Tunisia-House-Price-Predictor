@@ -2,8 +2,13 @@
 Domain service for house price prediction.
 Orchestrates vectorization and model inference.
 """
+import math
 from typing import Protocol
 import numpy as np
+
+
+class EstimateOutOfRange(ValueError):
+    """The model produced a price that cannot be right (not finite or not positive)."""
 
 
 class ModelPort(Protocol):
@@ -20,16 +25,19 @@ class PricePredictorService:
     Pure business logic - no framework dependencies.
     """
     
-    def __init__(self, model: ModelPort, vectorizer):
+    def __init__(self, model: ModelPort, vectorizer, metadata: dict | None = None):
         """
         Initialize predictor with model and vectorizer.
         
         Args:
             model: Model implementing ModelPort interface
             vectorizer: FeatureVectorizer instance
+            metadata: Contents of model_metadata.json
         """
         self.model = model
         self.vectorizer = vectorizer
+        self.metadata = metadata or {}
+        self.currency = self.metadata.get("currency", "EUR")
     
     def predict_price(
         self,
@@ -76,9 +84,18 @@ class PricePredictorService:
         
         # Get prediction from model
         predicted_price = self.model.predict(feature_vector)
-        
+        if not math.isfinite(predicted_price) or predicted_price <= 0:
+            raise EstimateOutOfRange(
+                "These inputs are outside what the model can estimate"
+            )
+
+        location_matched = location != "other" and location in self.vectorizer.feature_columns
+
         return {
             "predicted_price": predicted_price,
+            "currency": self.currency,
+            "location_used": location if location_matched else "other",
+            "location_matched": location_matched,
             "inputs": {
                 "area": area,
                 "rooms": rooms,
