@@ -50,8 +50,6 @@ The frontend will be available at `http://localhost:5173`.
 
 **Organized & Clean**: This repository follows clear separation of concerns with all files in logical folders.
 
-See [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for detailed folder organization and design principles.
-
 ### Quick Overview
 
 ```
@@ -74,25 +72,16 @@ See [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for detailed folder o
 │   ├── columns.json          # Feature schema (source of truth)
 │   ├── model_metadata.json   # Model training metadata
 │   └── tunisia_home_prices_model.safetensors  # Model weights
-├── notebooks/                # Training & exploration notebooks
-│   └── main.ipynb            # Training pipeline
-├── data/                     # Training data
-│   └── data.csv
-├── docs/                     # Project documentation
-│   ├── SETUP.md              # Installation guide
-│   ├── MASTER_TEST_PLAN.md   # Testing strategy
-│   └── IMPLEMENTATION_SUMMARY.md  # Build summary
-├── scripts/                  # Utility scripts (non-production)
-│   ├── verify_export.py      # Export parity verifier
-│   └── dataScrape.py         # Legacy scraper
-├── tests/                    # Test suite
-├── loadtest/                 # K6 load testing scripts
-├── monitoring/               # SQL drift checks
-└── images/                   # Generated visualizations
-    └── heatmap.png
+├── ml/                       # Training side (not shipped in the API image)
+│   ├── notebooks/main.ipynb  # Training pipeline
+│   ├── data/data.csv         # Training data
+│   ├── scripts/              # verify_export.py (export parity), dataScrape.py (legacy)
+│   ├── monitoring/           # SQL drift checks
+│   └── images/heatmap.png    # Generated visualization
+├── docs/                     # MASTER_TEST_PLAN.md, IMPLEMENTATION_SUMMARY.md, IMPLEMENTATION_NOTES.md
+└── tests/                    # Test suite (tests/loadtest/ holds the k6 script)
 ```
 
-**Note**: Root-level `columns.json` and `model_metadata.json` are lightweight pointers for backward compatibility.
 
 ## 🔧 Features
 
