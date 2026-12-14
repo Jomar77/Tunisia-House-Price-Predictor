@@ -5,6 +5,7 @@ Primary adapter (driving) - HTTP interface.
 from fastapi import APIRouter, HTTPException, Depends
 from .schemas import PredictionRequest, PredictionResponse, MetadataResponse, ErrorResponse
 from typing import Annotated
+import logging
 
 try:
     # Package mode: backend.adapters.api.routes
@@ -14,6 +15,7 @@ except ImportError:
     from domain.predictor import PricePredictorService, EstimateOutOfRange
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["predictions"])
 
 
@@ -72,12 +74,10 @@ async def predict_price(
         # Domain validation errors (unknown location, invalid values)
         raise HTTPException(status_code=400, detail=str(e))
     
-    except Exception as e:
-        # Unexpected errors
-        raise HTTPException(
-            status_code=500,
-            detail=f"Prediction failed: {str(e)}"
-        )
+    except Exception:
+        # Unexpected errors: full detail goes to the log, not the client.
+        logger.exception("Prediction failed")
+        raise HTTPException(status_code=500, detail="Prediction failed")
 
 
 @router.get(
