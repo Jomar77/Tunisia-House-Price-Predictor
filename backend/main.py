@@ -109,6 +109,7 @@ async def lifespan(app: FastAPI):
         "tunisia_home_prices_model.safetensors",
     )
     columns_path = artifact_path("columns.json")
+    metadata_path = artifact_path("model_metadata.json")
     
     try:
         # Load columns.json (feature contract)
@@ -134,10 +135,14 @@ async def lifespan(app: FastAPI):
         
         logger.info(f"✅ Model loaded: {model.get_feature_count()} features")
         
+        with open(metadata_path, "r", encoding="utf-8") as f:
+            metadata = json.load(f)
+
         # Initialize predictor service
         predictor_service = PricePredictorService(
             model=model,
-            vectorizer=vectorizer
+            vectorizer=vectorizer,
+            metadata=metadata,
         )
         
         logger.info("✨ API ready to serve predictions!")

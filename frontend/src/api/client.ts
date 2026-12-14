@@ -15,6 +15,9 @@ export interface PredictionRequest {
 
 export interface PredictionResponse {
   predicted_price: number;
+  currency: string;
+  location_used: string;
+  location_matched: boolean;
   inputs: {
     area: number;
     rooms: number;
@@ -29,6 +32,7 @@ export interface MetadataResponse {
   supported_locations: string[];
   model_version: string;
   n_features: number;
+  currency: string;
 }
 
 class APIClient {

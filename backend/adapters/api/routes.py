@@ -5,14 +5,13 @@ Primary adapter (driving) - HTTP interface.
 from fastapi import APIRouter, HTTPException, Depends
 from .schemas import PredictionRequest, PredictionResponse, MetadataResponse, ErrorResponse
 from typing import Annotated
-import json
 
 try:
     # Package mode: backend.adapters.api.routes
-    from ...domain.predictor import PricePredictorService
+    from ...domain.predictor import PricePredictorService, EstimateOutOfRange
 except ImportError:
     # Script mode fallback: adapters.api.routes
-    from domain.predictor import PricePredictorService
+    from domain.predictor import PricePredictorService, EstimateOutOfRange
 
 
 router = APIRouter(prefix="/api/v1", tags=["predictions"])
@@ -28,6 +27,8 @@ def get_predictor() -> PricePredictorService:
         from ...main import predictor_service
     except ImportError:
         from main import predictor_service
+    if predictor_service is None:
+        raise HTTPException(status_code=503, detail="Model is not loaded yet")
     return predictor_service
 
 
@@ -39,7 +40,8 @@ PredictorDep = Annotated[PricePredictorService, Depends(get_predictor)]
     response_model=PredictionResponse,
     responses={
         400: {"model": ErrorResponse, "description": "Invalid input"},
-        422: {"model": ErrorResponse, "description": "Validation error"}
+        422: {"model": ErrorResponse, "description": "Validation error, or inputs outside what the model can estimate"},
+        503: {"model": ErrorResponse, "description": "Model not loaded yet"},
     },
     summary="Predict house price",
     description="Predict house price based on area, rooms, bathrooms, age, and location."
@@ -62,7 +64,10 @@ async def predict_price(
             location=request.location
         )
         return PredictionResponse(**result)
-    
+
+    except EstimateOutOfRange as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
     except ValueError as e:
         # Domain validation errors (unknown location, invalid values)
         raise HTTPException(status_code=400, detail=str(e))
@@ -91,36 +96,17 @@ async def get_metadata(predictor: PredictorDep) -> MetadataResponse:
     - Model version/timestamp
     - Feature count
     """
-    try:
-        # Load metadata from model_metadata.json
-        import json
-        from pathlib import Path
-        
-        repo_root = Path(__file__).resolve().parent.parent.parent.parent
-        preferred = repo_root / "artifacts" / "model_metadata.json"
-        metadata_path = preferred if preferred.exists() else (repo_root / "model_metadata.json")
-        
-        with open(metadata_path, "r", encoding="utf-8") as f:
-            metadata = json.load(f)
-        
-        # Get supported locations from predictor (excludes 'other')
-        all_locations = predictor.get_supported_locations()
-        
-        # Filter out 'other' for UI display
-        supported_locations = [loc for loc in all_locations if loc.lower() != 'other']
-        
-        return MetadataResponse(
-            numeric_features=metadata["numeric_features"],
-            supported_locations=supported_locations,
-            model_version=metadata["trained_at_utc"],
-            n_features=metadata["n_features"]
-        )
-    
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to load metadata: {str(e)}"
-        )
+    metadata = predictor.metadata
+    supported_locations = [
+        loc for loc in predictor.get_supported_locations() if loc.lower() != "other"
+    ]
+    return MetadataResponse(
+        numeric_features=metadata["numeric_features"],
+        supported_locations=supported_locations,
+        model_version=metadata["trained_at_utc"],
+        n_features=metadata["n_features"],
+        currency=predictor.currency,
+    )
 
 
 @router.get(
@@ -132,7 +118,7 @@ async def health_check(predictor: PredictorDep) -> dict:
     """
     Health check endpoint.
     
-    Returns 200 OK if service is ready.
+    Returns 200 OK once the model is loaded, 503 before that.
     """
     return {
         "status": "healthy",
