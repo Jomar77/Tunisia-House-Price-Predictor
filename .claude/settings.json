@@ -9,6 +9,15 @@
             "command": "py -3 .claude/safety_check.py"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py -3 .claude/hooks/lock_tests.py"
+          }
+        ]
       }
     ]
   }
