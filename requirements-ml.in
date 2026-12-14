@@ -1,0 +1,8 @@
+# Training and notebook dependencies (ml/). Regenerate requirements-ml.txt with:
+#   uv pip compile requirements-ml.in --universal --python-version 3.11 -o requirements-ml.txt
+pandas
+numpy
+scikit-learn
+safetensors
+matplotlib
+seaborn

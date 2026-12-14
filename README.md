@@ -22,7 +22,7 @@ This project follows a **Hexagonal Architecture** (Ports & Adapters) pattern:
 ### Backend Setup
 
 ```bash
-# Install Python dependencies
+# Install the API's locked dependencies (add requirements-ml.txt to retrain the model)
 pip install -r requirements.txt
 
 # Start the FastAPI server (from project root)

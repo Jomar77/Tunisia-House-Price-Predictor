@@ -1,0 +1,8 @@
+# Runtime dependencies of backend/ only. Edit this, then regenerate requirements.txt:
+#   uv pip compile requirements.in --universal --python-version 3.11 --generate-hashes -o requirements.txt
+fastapi
+uvicorn[standard]
+pydantic
+numpy
+safetensors
+python-dotenv
