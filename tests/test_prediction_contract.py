@@ -1,5 +1,6 @@
 import json
 import math
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -95,3 +96,13 @@ def test_readiness_is_503_until_the_model_is_loaded():
         finally:
             main.predictor_service = saved
     assert resp.status_code == 503
+
+
+def test_decomposed_accents_still_match_the_location():
+    # macOS and iOS keyboards can send "Gabès" as "e" plus a combining accent (NFD).
+    decomposed = unicodedata.normalize("NFD", "Gabès")
+    assert decomposed != "Gabès"
+    with TestClient(app) as client:
+        data = client.post("/api/v1/predict", json={**BODY, "location": decomposed}).json()
+    assert data["location_matched"] is True
+    assert data["location_used"] == "Gabès"
