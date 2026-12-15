@@ -2,6 +2,8 @@
 Pydantic schemas for API request/response validation.
 Primary adapter (driving) - FastAPI layer.
 """
+import unicodedata
+
 from pydantic import BaseModel, Field, field_validator
 from typing import List, Dict, Any
 
@@ -18,8 +20,8 @@ class PredictionRequest(BaseModel):
     @field_validator('location')
     @classmethod
     def strip_location(cls, v: str) -> str:
-        """Normalize location by stripping whitespace."""
-        return v.strip()
+        """Strip whitespace and use composed accents (NFC), as columns.json does."""
+        return unicodedata.normalize("NFC", v.strip())
     
     model_config = {
         "json_schema_extra": {
