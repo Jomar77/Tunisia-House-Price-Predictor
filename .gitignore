@@ -66,3 +66,5 @@ SESSION_NOTES.md
 !.env.example
 
 .playwright-mcp/
+# Claude test lock for bug fixes (see .claude/hooks/lock_tests.py)
+.claude/test-lock
