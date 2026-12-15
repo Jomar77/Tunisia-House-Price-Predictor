@@ -151,10 +151,12 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 ## 📝 Environment Variables
 
-### Frontend (.env)
+### Frontend (.env, dev only)
 ```env
 VITE_API_URL=http://localhost:8000/api/v1
 ```
+
+Production builds ignore `VITE_API_URL` and call `/api/v1` on their own origin, which `frontend/vercel.json` rewrites to the API.
 
 ## 🎯 Future Enhancements
 

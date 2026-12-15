@@ -392,18 +392,9 @@ button[type='submit']:disabled {
 
 /* ===== Responsive Design ===== */
 @media (max-width: 768px) {
-  .split-layout {
-    flex-direction: column;
-  }
-
   .left-panel {
-    height: 50%;
     border-right: none;
     border-bottom: 2px solid var(--panel-border);
-  }
-
-  .right-panel {
-    height: 50%;
   }
 
   .resize-handle {
