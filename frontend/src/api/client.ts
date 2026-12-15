@@ -3,7 +3,12 @@
  * Handles communication with the FastAPI backend.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+// Production always calls the site's own /api/v1, which vercel.json rewrites to
+// the API. VITE_API_URL only applies in dev, so a stale value set on Vercel
+// can't point the live site at an old backend.
+const API_BASE_URL = import.meta.env.DEV
+  ? import.meta.env.VITE_API_URL || '/api/v1'
+  : '/api/v1';
 
 export interface PredictionRequest {
   area: number;
