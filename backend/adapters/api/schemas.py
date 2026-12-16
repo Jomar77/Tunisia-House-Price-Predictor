@@ -8,6 +8,13 @@ from pydantic import BaseModel, Field, field_validator
 from typing import List, Dict, Any
 
 
+class InputRange(BaseModel):
+    """Inclusive range of one numeric input the model was trained on."""
+
+    min: float
+    max: float
+
+
 class PredictionRequest(BaseModel):
     """Request schema for price prediction."""
     
@@ -76,6 +83,10 @@ class MetadataResponse(BaseModel):
     model_version: str = Field(..., description="Model artifact version/timestamp")
     n_features: int = Field(..., description="Total number of features")
     currency: str = Field(..., description="ISO 4217 code of predicted prices")
+    input_ranges: Dict[str, InputRange] = Field(
+        default_factory=dict,
+        description="Accepted range per numeric input; /predict returns 422 outside it",
+    )
     
     model_config = {
         "json_schema_extra": {

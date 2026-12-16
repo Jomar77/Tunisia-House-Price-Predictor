@@ -99,5 +99,23 @@
     "bucketed_total_rows_count": 772,
     "distinct_locations_pre_bucket": 316,
     "distinct_locations_post_bucket": 60
+  },
+  "input_ranges": {
+    "area": {
+      "min": 52.0,
+      "max": 1100.0
+    },
+    "rooms": {
+      "min": 1.0,
+      "max": 10.0
+    },
+    "bathrooms": {
+      "min": 1.0,
+      "max": 6.0
+    },
+    "age": {
+      "min": 0.0,
+      "max": 40.0
+    }
   }
 }

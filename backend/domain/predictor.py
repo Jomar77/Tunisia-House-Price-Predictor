@@ -11,6 +11,10 @@ class EstimateOutOfRange(ValueError):
     """The model produced a price that cannot be right (not finite or not positive)."""
 
 
+class InputOutOfRange(ValueError):
+    """An input lies outside the range the model was trained on."""
+
+
 class ModelPort(Protocol):
     """Port (interface) for model inference."""
     
@@ -38,6 +42,18 @@ class PricePredictorService:
         self.vectorizer = vectorizer
         self.metadata = metadata or {}
         self.currency = self.metadata.get("currency", "EUR")
+        # Per-feature {"min", "max"} from training (1st-99th percentile).
+        # Missing for older artifacts: then only the sign checks below apply.
+        self.input_ranges: dict = self.metadata.get("input_ranges", {})
+
+    def _check_input_ranges(self, values: dict) -> None:
+        for feature, value in values.items():
+            r = self.input_ranges.get(feature)
+            if r and not (r["min"] <= value <= r["max"]):
+                raise InputOutOfRange(
+                    f"{feature} must be between {r['min']:g} and {r['max']:g}, "
+                    f"the range the model was trained on"
+                )
     
     def predict_price(
         self,
@@ -72,6 +88,9 @@ class PricePredictorService:
             raise ValueError("Bathrooms must be positive")
         if age < 0:
             raise ValueError("Age cannot be negative")
+        self._check_input_ranges(
+            {"area": area, "rooms": rooms, "bathrooms": bathrooms, "age": age}
+        )
         
         # Vectorize inputs
         feature_vector = self.vectorizer.vectorize(
