@@ -38,6 +38,15 @@ export interface MetadataResponse {
   model_version: string;
   n_features: number;
   currency: string;
+  /** Accepted range per numeric input; missing on APIs older than #4. */
+  input_ranges?: Partial<Record<NumericField, InputRange>>;
+}
+
+export type NumericField = 'area' | 'rooms' | 'bathrooms' | 'age';
+
+export interface InputRange {
+  min: number;
+  max: number;
 }
 
 class APIClient {

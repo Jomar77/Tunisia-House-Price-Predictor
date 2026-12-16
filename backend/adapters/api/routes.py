@@ -9,10 +9,10 @@ import logging
 
 try:
     # Package mode: backend.adapters.api.routes
-    from ...domain.predictor import PricePredictorService, EstimateOutOfRange
+    from ...domain.predictor import PricePredictorService, EstimateOutOfRange, InputOutOfRange
 except ImportError:
     # Script mode fallback: adapters.api.routes
-    from domain.predictor import PricePredictorService, EstimateOutOfRange
+    from domain.predictor import PricePredictorService, EstimateOutOfRange, InputOutOfRange
 
 
 logger = logging.getLogger(__name__)
@@ -67,7 +67,7 @@ async def predict_price(
         )
         return PredictionResponse(**result)
 
-    except EstimateOutOfRange as e:
+    except (InputOutOfRange, EstimateOutOfRange) as e:
         raise HTTPException(status_code=422, detail=str(e))
 
     except ValueError as e:
@@ -106,6 +106,7 @@ async def get_metadata(predictor: PredictorDep) -> MetadataResponse:
         model_version=metadata["trained_at_utc"],
         n_features=metadata["n_features"],
         currency=predictor.currency,
+        input_ranges=predictor.input_ranges,
     )
 
 

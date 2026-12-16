@@ -5,7 +5,15 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { usePrediction } from '../../hooks/usePrediction';
 import { useMetadata } from '../../hooks/useMetadata';
-import type { PredictionRequest } from '../../api/client';
+import type { InputRange, NumericField, PredictionRequest } from '../../api/client';
+
+// Used only until /metadata answers, or if the API is older than #4 and sends no ranges.
+const FALLBACK_RANGES: Record<NumericField, InputRange> = {
+  area: { min: 20, max: 22000 },
+  rooms: { min: 1, max: 50 },
+  bathrooms: { min: 1, max: 20 },
+  age: { min: 0, max: 100 },
+};
 
 function ColdStartLoading(props: { messages: string[] }) {
   const [loadingTick, setLoadingTick] = useState(0);
@@ -40,12 +48,11 @@ export function PredictionForm() {
   const { data: metadata, isLoading: metadataLoading } = useMetadata();
   const mutation = usePrediction();
 
-  const validationRanges = {
-    area: { min: 20, max: 22000 },
-    rooms: { min: 1, max: 50 },
-    bathrooms: { min: 1, max: 20 },
-    age: { min: 0, max: 100 },
-  } as const;
+  // The model's trained ranges come from /metadata, so the form and the API agree.
+  const validationRanges: Record<NumericField, InputRange> = {
+    ...FALLBACK_RANGES,
+    ...metadata?.input_ranges,
+  };
 
   const [formData, setFormData] = useState<PredictionRequest>({
     area: 100,

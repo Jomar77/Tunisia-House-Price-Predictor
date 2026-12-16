@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.adapters.api import routes
-from backend.domain.predictor import EstimateOutOfRange, PricePredictorService
+from backend.domain.predictor import EstimateOutOfRange, InputOutOfRange, PricePredictorService
 from backend.domain.vectorizer import FeatureVectorizer
 from backend.main import app
 
@@ -68,7 +68,10 @@ def test_impossible_estimate_returns_422(value):
 
 
 def test_every_location_gives_a_positive_price_or_refuses():
-    """Real artifacts: an estimate is either a positive price or EstimateOutOfRange (422)."""
+    """Real artifacts: an estimate is either a positive price or a refusal (422).
+
+    Since #4 an input outside the trained range is refused before the model runs.
+    """
     import backend.main as main
 
     locations = [c for c in COLUMNS["data_columns"] if c not in COLUMNS["numeric_features"]]
@@ -81,7 +84,7 @@ def test_every_location_gives_a_positive_price_or_refuses():
                         for age in (0, 30, 85):
                             try:
                                 price = service.predict_price(area, rooms, bathrooms, age, location)["predicted_price"]
-                            except EstimateOutOfRange:
+                            except (InputOutOfRange, EstimateOutOfRange):
                                 continue
                             assert math.isfinite(price) and price > 0
 
