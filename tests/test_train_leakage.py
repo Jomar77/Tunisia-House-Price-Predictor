@@ -66,3 +66,20 @@ def test_rare_location_bucket_comes_from_training_rows_only():
     rare = set(train_counts[train_counts <= train.RARE_LOCATION_THRESHOLD].index)
     assert split.rare_locations == rare
     assert set(split.test["location"]) <= set(split.train["location"]) | {"other"}
+
+
+def test_test_rows_reindex_to_training_columns():
+    split = train.prepare(_raw())
+    _, x_test, _, _, columns = train.fit(split)
+    assert x_test.shape[1] == len(columns)
+    unseen = split.test.iloc[:1].assign(location="Nowhere")
+    x, _ = train.features(unseen, columns)
+    assert list(x.columns) == columns and x.iloc[0, 4:].sum() == 0
+
+
+def test_in_range_uses_only_the_features():
+    rows = pd.DataFrame({"area": [50.0, 100.0], "rooms": [2.0, 2.0], "bathrooms": [1.0, 1.0],
+                         "age": [5.0, 5.0], "price_eur": [1.0, 1e9]})
+    ranges = {"area": {"min": 60, "max": 200}, "rooms": {"min": 1, "max": 5},
+              "bathrooms": {"min": 1, "max": 3}, "age": {"min": 0, "max": 40}}
+    assert train.in_range(rows, ranges).tolist() == [False, True]

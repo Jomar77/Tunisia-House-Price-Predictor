@@ -1,9 +1,10 @@
 {
-  "note": "Held-out rows: split before any price-based filter (#9), never filtered on price.",
+  "note": "Held-out rows the API would accept: split before any price-based filter (#9), never filtered on price.",
   "currency": "EUR",
   "n_train_rows": 1066,
-  "n_test_rows": 537,
-  "r2_test": -1.184013,
-  "mae_test": 112598.54,
-  "median_abs_pct_error_test": 27.8329
+  "n_test_rows": 511,
+  "n_test_rows_outside_input_ranges": 26,
+  "r2_test": 0.392815,
+  "mae_test": 74705.35,
+  "median_abs_pct_error_test": 27.2323
 }

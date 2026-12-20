@@ -74,5 +74,6 @@ def test_metadata_records_versions_seed_and_data_hash(run):
 def test_metrics_are_measured_on_held_out_rows(run):
     metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["n_test_rows"] > 0 and metrics["n_train_rows"] > metrics["n_test_rows"]
-    assert metrics["r2_test"] <= 1  # R² has no lower bound on held-out rows
+    assert 0 < metrics["r2_test"] <= 1
+    assert metrics["n_test_rows_outside_input_ranges"] >= 0
     assert metrics["median_abs_pct_error_test"] > 0

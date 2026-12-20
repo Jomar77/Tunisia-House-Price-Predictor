@@ -92,8 +92,7 @@ def deduplicate(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def split_rows(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    tr, te = train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE)
-    return tr, te
+    return tuple(train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE))
 
 
 def _bucket(df: pd.DataFrame, known: set[str]) -> pd.DataFrame:
@@ -126,7 +125,7 @@ def _remove_room_outliers(df: pd.DataFrame) -> pd.DataFrame:
 class Split:
     train: pd.DataFrame  # bucketed and outlier-filtered, ready to fit
     test: pd.DataFrame  # bucketed with the training list only; never filtered on price
-    train_before_filters: pd.DataFrame
+    train_before_filters: pd.DataFrame  # training rows before bucketing and outlier filters
     rare_locations: set[str]
 
 
@@ -176,14 +175,23 @@ def input_ranges(rows: pd.DataFrame) -> dict[str, dict[str, float]]:
     }
 
 
-def metrics(model: LinearRegression, x_test, y_test, n_train: int) -> dict:
+def in_range(rows: pd.DataFrame, ranges: dict[str, dict[str, float]]) -> pd.Series:
+    """Rows the API would price: every feature inside the training ranges (#4). Uses no price."""
+    ok = pd.Series(True, index=rows.index)
+    for f, r in ranges.items():
+        ok &= rows[f].between(r["min"], r["max"])
+    return ok
+
+
+def metrics(model: LinearRegression, x_test, y_test, n_train: int, n_out_of_range: int) -> dict:
     pred = model.predict(x_test)
     pct = np.abs(pred - y_test) / y_test * 100
     return {
-        "note": "Held-out rows: split before any price-based filter (#9), never filtered on price.",
+        "note": "Held-out rows the API would accept: split before any price-based filter (#9), never filtered on price.",
         "currency": CURRENCY,
         "n_train_rows": n_train,
         "n_test_rows": int(len(y_test)),
+        "n_test_rows_outside_input_ranges": n_out_of_range,
         "r2_test": round(float(model.score(x_test, y_test)), 6),
         "mae_test": round(float(np.mean(np.abs(pred - y_test))), 2),
         "median_abs_pct_error_test": round(float(np.median(pct)), 4),
@@ -205,6 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     counts = location_counts(split.train_before_filters)
     model, x_test, y_test, n_train, columns = fit(split)
     rows = split.train
+    ranges = input_ranges(rows)
+    # The API refuses inputs outside these ranges (#4), so score only the rows it would price.
+    keep = in_range(split.test, ranges).values
 
     args.out.mkdir(parents=True, exist_ok=True)
     save_file(
@@ -237,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
             "distinct_locations_pre_bucket": int(counts.shape[0]),
             "distinct_locations_post_bucket": int(rows.location.nunique()),
         },
-        "input_ranges": input_ranges(rows),
+        "input_ranges": ranges,
         "random_state": RANDOM_STATE,
         "test_size": TEST_SIZE,
         "data_sha256": _sha256(args.data),
@@ -250,7 +261,9 @@ def main(argv: list[str] | None = None) -> int:
         },
     })
 
-    _write_json(args.out / "metrics.json", metrics(model, x_test, y_test, n_train=n_train))
+    _write_json(args.out / "metrics.json", metrics(
+        model, x_test[keep], y_test[keep], n_train=n_train, n_out_of_range=int((~keep).sum())
+    ))
     print(f"Wrote {MODEL_FILE}, columns.json, model_metadata.json and metrics.json to {args.out}")
     return 0
 
