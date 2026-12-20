@@ -40,7 +40,7 @@ def test_two_runs_give_byte_identical_weights(run, tmp_path):
 
 
 def test_exported_weights_reproduce_sklearn_predictions(run):
-    model, x_test = train.fit(train.load_rows(train.DATA))[0:2]
+    model, x_test = train.fit(train.load_split(train.DATA))[0:2]
     tensors = load_file(str(run / MODEL))
     ours = x_test @ tensors["coef"] + tensors["intercept"][0]
     np.testing.assert_allclose(ours, model.predict(x_test), rtol=0, atol=1e-6)
@@ -74,5 +74,5 @@ def test_metadata_records_versions_seed_and_data_hash(run):
 def test_metrics_are_measured_on_held_out_rows(run):
     metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
     assert metrics["n_test_rows"] > 0 and metrics["n_train_rows"] > metrics["n_test_rows"]
-    assert -1 < metrics["r2_test"] <= 1
+    assert metrics["r2_test"] <= 1  # R² has no lower bound on held-out rows
     assert metrics["median_abs_pct_error_test"] > 0
