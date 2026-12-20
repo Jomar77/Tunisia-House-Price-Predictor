@@ -83,3 +83,13 @@ def test_in_range_uses_only_the_features():
     ranges = {"area": {"min": 60, "max": 200}, "rooms": {"min": 1, "max": 5},
               "bathrooms": {"min": 1, "max": 3}, "age": {"min": 0, "max": 40}}
     assert train.in_range(rows, ranges).tolist() == [False, True]
+
+
+def test_scored_test_rows_do_not_depend_on_test_prices():
+    raw = _raw()
+    split = train.prepare(raw)
+    mask = train.in_range(split.test, train.input_ranges(split.train))
+    tweaked = raw.copy()
+    tweaked.loc[split.test.index, ["price_eur", "price_tnd"]] *= 37
+    again = train.prepare(tweaked)
+    assert train.in_range(again.test, train.input_ranges(again.train)).equals(mask)
