@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "trained_at_utc": "2026-01-18T23:33:31.577294+00:00",
+  "trained_at_utc": "2026-12-20T22:47:20.268569+00:00",
   "currency": "EUR",
   "top_n_locations": 20,
   "rare_location_threshold": 10,
@@ -117,5 +117,15 @@
       "min": 0.0,
       "max": 40.0
     }
+  },
+  "random_state": 10,
+  "test_size": 0.2,
+  "data_sha256": "31def872d20edddc6bf0204f92cb293de4ab451c2ddbfde3ffe84f89c839b3d5",
+  "package_versions": {
+    "python": "3.11.18",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.9.1",
+    "safetensors": "0.8.0"
   }
 }
