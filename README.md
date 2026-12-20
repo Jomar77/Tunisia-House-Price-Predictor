@@ -71,7 +71,7 @@ The frontend will be available at `http://localhost:5173`.
 ├── artifacts/                # Exported model artifacts (canonical location)
 │   ├── columns.json          # Feature schema (source of truth)
 │   ├── model_metadata.json   # Model training metadata
-│   ├── metrics.json          # Test-set scores from the last training run
+│   ├── metrics.json          # Baseline vs new model on the same honest test set (#10)
 │   └── tunisia_home_prices_model.safetensors  # Model weights
 ├── ml/                       # Training side (not shipped in the API image)
 │   ├── train.py              # Training pipeline: python -m ml.train

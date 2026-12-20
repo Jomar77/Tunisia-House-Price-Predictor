@@ -23,9 +23,11 @@ import numpy as np
 import pandas as pd
 import safetensors
 import sklearn
-from safetensors.numpy import save_file
+from safetensors.numpy import load_file, save_file
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
+
+from ml.evaluate import summary
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "ml" / "data" / "data.csv"
@@ -183,18 +185,28 @@ def in_range(rows: pd.DataFrame, ranges: dict[str, dict[str, float]]) -> pd.Seri
     return ok
 
 
-def metrics(model: LinearRegression, x_test, y_test, n_train: int, n_out_of_range: int) -> dict:
-    pred = model.predict(x_test)
-    pct = np.abs(pred - y_test) / y_test * 100
+def predict_with(weights: Path, columns_file: Path, rows: pd.DataFrame) -> np.ndarray:
+    """Price rows with saved artifacts, the way the API does: x·coef + intercept."""
+    tensors = load_file(str(weights))
+    columns = json.loads(columns_file.read_text(encoding="utf-8"))["data_columns"]
+    x, _ = features(rows, columns)
+    return x.values.astype(float) @ tensors["coef"] + float(tensors["intercept"][0])
+
+
+def model_report(description: str, weights_sha256: str, rows: pd.DataFrame, pred: np.ndarray,
+                 top_locations: list[str]) -> dict:
+    y = rows[TARGET].values.astype(float)
+    by_location = {}
+    for loc in top_locations:
+        mask = (rows["location"] == loc).values
+        s = summary(y[mask], pred[mask])
+        if s is not None:
+            by_location[loc] = s
     return {
-        "note": "Held-out rows the API would accept: split before any price-based filter (#9), never filtered on price.",
-        "currency": CURRENCY,
-        "n_train_rows": n_train,
-        "n_test_rows": int(len(y_test)),
-        "n_test_rows_outside_input_ranges": n_out_of_range,
-        "r2_test": round(float(model.score(x_test, y_test)), 6),
-        "mae_test": round(float(np.mean(np.abs(pred - y_test))), 2),
-        "median_abs_pct_error_test": round(float(np.median(pct)), 4),
+        "description": description,
+        "weights_sha256": weights_sha256,
+        "overall": summary(y, pred),
+        "by_location": by_location,
     }
 
 
@@ -206,6 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--out", type=Path, default=ARTIFACTS)
+    parser.add_argument("--baseline", type=Path, default=ARTIFACTS,
+                        help="artifacts of the model to compare against (default: the committed ones)")
     args = parser.parse_args(argv)
 
     raw = pd.read_csv(args.data)
@@ -216,6 +230,13 @@ def main(argv: list[str] | None = None) -> int:
     ranges = input_ranges(rows)
     # The API refuses inputs outside these ranges (#4), so score only the rows it would price.
     keep = in_range(split.test, ranges).values
+    scored = split.test[keep]
+    top_locations = [str(loc) for loc in counts.head(TOP_N_LOCATIONS).index]
+
+    # Price the test rows with the baseline before --out (often the same folder) is overwritten.
+    baseline_weights = args.baseline / MODEL_FILE
+    baseline_sha = _sha256(baseline_weights)
+    baseline_pred = predict_with(baseline_weights, args.baseline / "columns.json", scored)
 
     args.out.mkdir(parents=True, exist_ok=True)
     save_file(
@@ -261,9 +282,28 @@ def main(argv: list[str] | None = None) -> int:
         },
     })
 
-    _write_json(args.out / "metrics.json", metrics(
-        model, x_test[keep], y_test[keep], n_train=n_train, n_out_of_range=int((~keep).sum())
-    ))
+    _write_json(args.out / "metrics.json", {
+        "note": "Both models scored on the same held-out rows: split before any price-based filter (#9), "
+                "never filtered on price, only rows the API would accept (#4). "
+                "Ship a new model only if its median error beats the baseline (#12).",
+        "currency": CURRENCY,
+        "n_train_rows": n_train,
+        "test_set": {
+            "n_rows": int(keep.sum()),
+            "n_rows_outside_input_ranges": int((~keep).sum()),
+            "rule": f"{TEST_SIZE:.0%} split with random_state {RANDOM_STATE}, after deduplication",
+        },
+        "models": {
+            "baseline": model_report(
+                "The model in the baseline folder before this run (by default the committed one).",
+                baseline_sha, scored, baseline_pred, top_locations,
+            ),
+            "candidate": model_report(
+                "The model this run trained and wrote to --out.",
+                _sha256(args.out / MODEL_FILE), scored, model.predict(x_test[keep]), top_locations,
+            ),
+        },
+    })
     print(f"Wrote {MODEL_FILE}, columns.json, model_metadata.json and metrics.json to {args.out}")
     return 0
 
