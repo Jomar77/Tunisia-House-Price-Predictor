@@ -1,10 +1,9 @@
 """#9: the train/test split happens before any step that looks at the price."""
-import numpy as np
-import pandas as pd
 import pytest
 
 pytest.importorskip("sklearn")
-pytest.importorskip("pandas")
+pd = pytest.importorskip("pandas")
+import numpy as np  # noqa: E402
 
 from ml import train  # noqa: E402
 
