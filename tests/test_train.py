@@ -73,7 +73,27 @@ def test_metadata_records_versions_seed_and_data_hash(run):
 
 def test_metrics_are_measured_on_held_out_rows(run):
     metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
-    assert metrics["n_test_rows"] > 0 and metrics["n_train_rows"] > metrics["n_test_rows"]
-    assert 0 < metrics["r2_test"] <= 1
-    assert metrics["n_test_rows_outside_input_ranges"] >= 0
-    assert metrics["median_abs_pct_error_test"] > 0
+    n_test = metrics["test_set"]["n_rows"]
+    assert n_test > 0 and metrics["n_train_rows"] > n_test
+    assert metrics["test_set"]["n_rows_outside_input_ranges"] >= 0
+    for model in metrics["models"].values():
+        assert model["overall"]["n_rows"] == n_test
+        assert model["overall"]["median_abs_pct_error"] > 0
+
+
+def test_baseline_is_the_committed_model_and_candidate_is_this_run(run):
+    import hashlib
+
+    metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
+    assert metrics["models"]["baseline"]["weights_sha256"] == sha(ARTIFACTS / MODEL)
+    assert metrics["models"]["candidate"]["weights_sha256"] == sha(run / MODEL)
+
+
+def test_by_location_covers_the_top_training_locations(run):
+    metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    meta = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
+    top = [t["location"] for t in meta["location_summary"]["top_locations"]]
+    by_loc = metrics["models"]["candidate"]["by_location"]
+    assert set(by_loc) <= set(top)
+    assert sum(s["n_rows"] for s in by_loc.values()) <= metrics["test_set"]["n_rows"]
