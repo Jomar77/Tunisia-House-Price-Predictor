@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import safetensors
 import sklearn
 from safetensors.numpy import save_file
 from sklearn.linear_model import LinearRegression
@@ -199,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
             "bucketed_locations_count": int(rare.shape[0]),
             "bucketed_total_rows_count": int(rare.sum()),
             "distinct_locations_pre_bucket": int(counts.shape[0]),
-            "distinct_locations_post_bucket": int(counts.shape[0] - rare.shape[0] + (1 if len(rare) else 0)),
+            "distinct_locations_post_bucket": int(_bucket_rare_locations(_drop_na(raw)).location.nunique()),
         },
         "input_ranges": input_ranges(rows),
         "random_state": RANDOM_STATE,
@@ -210,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             "numpy": np.__version__,
             "pandas": pd.__version__,
             "scikit-learn": sklearn.__version__,
+            "safetensors": safetensors.__version__,
         },
     })
 

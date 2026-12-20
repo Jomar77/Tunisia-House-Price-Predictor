@@ -57,6 +57,9 @@ def test_committed_artifacts_match_a_fresh_run(run):
     )
     committed = json.loads((ARTIFACTS / "model_metadata.json").read_text(encoding="utf-8"))
     fresh = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
+    assert json.loads((ARTIFACTS / "metrics.json").read_text(encoding="utf-8")) == json.loads(
+        (run / "metrics.json").read_text(encoding="utf-8")
+    )
     for key in ["currency", "n_training_rows", "n_features", "input_ranges", "location_summary", "data_sha256"]:
         assert committed[key] == fresh[key], key
 
