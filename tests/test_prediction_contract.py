@@ -102,10 +102,10 @@ def test_readiness_is_503_until_the_model_is_loaded():
 
 
 def test_decomposed_accents_still_match_the_location():
-    # macOS and iOS keyboards can send "Gabès" as "e" plus a combining accent (NFD).
-    decomposed = unicodedata.normalize("NFD", "Gabès")
-    assert decomposed != "Gabès"
+    # macOS and iOS keyboards can send "Kélibia" as "e" plus a combining accent (NFD).
+    decomposed = unicodedata.normalize("NFD", "Kélibia")
+    assert decomposed != "Kélibia"
     with TestClient(app) as client:
         data = client.post("/api/v1/predict", json={**BODY, "location": decomposed}).json()
     assert data["location_matched"] is True
-    assert data["location_used"] == "Gabès"
+    assert data["location_used"] == "Kélibia"

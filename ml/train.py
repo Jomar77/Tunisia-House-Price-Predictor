@@ -4,8 +4,8 @@ Usage (repo root): python -m ml.train [--data PATH] [--out DIR]
 
 Writes columns.json, model_metadata.json, tunisia_home_prices_model.safetensors
 and metrics.json into --out (default artifacts/). The cleaning steps are the ones
-ml/notebooks/main.ipynb used for the shipped model, unchanged; #9 fixes their
-train/test leakage. Seeds are fixed, so two runs give byte-identical weights.
+the notebook used, reordered so the train/test split comes before any step that
+looks at the price (#9). Seeds are fixed, so two runs give byte-identical weights.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import hashlib
 import json
 import platform
 import sys
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,6 +41,9 @@ TOP_N_LOCATIONS = 20
 AVG_ROOM_SIZE = 29.33  # m² per room; smaller listings are treated as data errors
 TEST_SIZE = 0.2
 RANDOM_STATE = 10
+EUR_PER_TND = 0.31  # the fixed rate the dataset was built with
+RATE_TOLERANCE = 0.01
+DUPLICATE_KEY = ["price_eur", "location", "area", "rooms"]
 
 # Columns the notebook kept. NA is dropped across all of them, not only the features.
 KEPT_COLUMNS = [
@@ -59,22 +63,41 @@ def _age_to_number(a: str) -> float | None:
 
 
 def location_counts(df: pd.DataFrame) -> pd.Series:
-    """Listings per location after NA removal, before bucketing (most first)."""
+    """Listings per location, most first."""
     return df.groupby("location")["location"].agg("count").sort_values(ascending=False)
 
 
 def _drop_na(raw: pd.DataFrame) -> pd.DataFrame:
-    df = raw[KEPT_COLUMNS].dropna()
+    df = raw[KEPT_COLUMNS + ["price_tnd"]].dropna(subset=KEPT_COLUMNS)
     df = df.rename(columns={"Area": "area", "room": "rooms", "bathroom": "bathrooms"})
     df["location"] = df["location"].str.strip()
     return df
 
 
-def _bucket_rare_locations(df: pd.DataFrame) -> pd.DataFrame:
-    counts = location_counts(df)
-    rare = counts[counts <= RARE_LOCATION_THRESHOLD]
+def basic_clean(raw: pd.DataFrame) -> pd.DataFrame:
+    """Steps that never look at the price apart from the currency check. Keeps raw's index."""
+    df = _drop_na(raw)
+    rate = df["price_eur"] / df["price_tnd"]
+    wrong_rate = df["price_tnd"].notna() & ((rate / EUR_PER_TND - 1).abs() > RATE_TOLERANCE)
+    df = df[~wrong_rate].drop(columns="price_tnd")
+    df = df[~(df.area / df.rooms < AVG_ROOM_SIZE)]
+    df = df[df.bathrooms < df.rooms + 2].copy()
+    df["age"] = df["age"].astype(str).apply(_age_to_number)
+    return df.dropna(subset=["age"])
+
+
+def deduplicate(df: pd.DataFrame) -> pd.DataFrame:
+    """The same listing posted twice could otherwise sit on both sides of the split."""
+    return df.drop_duplicates(subset=DUPLICATE_KEY, keep="first")
+
+
+def split_rows(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    return tuple(train_test_split(df, test_size=TEST_SIZE, random_state=RANDOM_STATE))
+
+
+def _bucket(df: pd.DataFrame, known: set[str]) -> pd.DataFrame:
     df = df.copy()
-    df["location"] = df["location"].apply(lambda x: "other" if x in rare else x)
+    df["location"] = df["location"].where(df["location"].isin(known), "other")
     return df
 
 
@@ -83,7 +106,7 @@ def _remove_price_per_m2_outliers(df: pd.DataFrame) -> pd.DataFrame:
     for _, sub in df.groupby("location"):
         m, st = np.mean(sub.price_per_m2), np.std(sub.price_per_m2)
         kept.append(sub[(sub.price_per_m2 > (m - st)) & (sub.price_per_m2 <= (m + st))])
-    return pd.concat(kept, ignore_index=True)
+    return pd.concat(kept)
 
 
 def _remove_room_outliers(df: pd.DataFrame) -> pd.DataFrame:
@@ -98,37 +121,47 @@ def _remove_room_outliers(df: pd.DataFrame) -> pd.DataFrame:
     return df.drop(exclude, axis="index")
 
 
-def clean(raw: pd.DataFrame) -> pd.DataFrame:
-    """The notebook's cleaned rows (its df11), before one-hot encoding."""
-    df = _bucket_rare_locations(_drop_na(raw))
-    df["price_per_m2"] = df[TARGET] / df["area"]
-    df = df[~(df.area / df.rooms < AVG_ROOM_SIZE)]
-    df = _remove_price_per_m2_outliers(df)
-    df = _remove_room_outliers(df)
-    df = df[df.bathrooms < df.rooms + 2].copy()
-    df["age"] = df["age"].astype(str).apply(_age_to_number)
-    return df.dropna(subset=["age"])
+@dataclass(frozen=True)
+class Split:
+    train: pd.DataFrame  # bucketed and outlier-filtered, ready to fit
+    test: pd.DataFrame  # bucketed with the training list only; never filtered on price
+    train_before_filters: pd.DataFrame  # training rows before bucketing and outlier filters
+    rare_locations: set[str]
 
 
-def load_rows(path: Path = DATA) -> pd.DataFrame:
-    return clean(pd.read_csv(path))
+def prepare(raw: pd.DataFrame) -> Split:
+    """Split first, then fit every price-based rule on the training rows only."""
+    tr, te = split_rows(deduplicate(basic_clean(raw)))
+    counts = location_counts(tr)
+    rare = set(counts[counts <= RARE_LOCATION_THRESHOLD].index)
+    known = set(counts.index) - rare
+
+    train = _bucket(tr, known)
+    train["price_per_m2"] = train[TARGET] / train["area"]
+    train = _remove_room_outliers(_remove_price_per_m2_outliers(train)).drop(columns="price_per_m2")
+    test = _bucket(te, set(train["location"]) - {"other"})
+    return Split(train=train.sort_index(), test=test.sort_index(), train_before_filters=tr, rare_locations=rare)
 
 
-def features(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Numeric features first, then one column per location in sorted order."""
-    dummies = pd.get_dummies(rows["location"])
-    x = pd.concat([rows[NUMERIC_FEATURES], dummies], axis="columns")
+def load_split(path: Path = DATA) -> Split:
+    return prepare(pd.read_csv(path))
+
+
+def features(rows: pd.DataFrame, columns: list[str] | None = None) -> tuple[pd.DataFrame, pd.Series]:
+    """Numeric features first, then one column per location in sorted order (or the given columns)."""
+    x = pd.concat([rows[NUMERIC_FEATURES], pd.get_dummies(rows["location"])], axis="columns")
+    if columns is not None:
+        x = x.reindex(columns=columns, fill_value=0)
     return x, rows[TARGET]
 
 
-def fit(rows: pd.DataFrame):
-    """Return (model, x_test, y_test, x_train, y_train, columns), arrays as float64."""
-    x, y = features(rows)
-    x_train, x_test, y_train, y_test = train_test_split(
-        x.values.astype(float), y.values.astype(float), test_size=TEST_SIZE, random_state=RANDOM_STATE
-    )
-    model = LinearRegression().fit(x_train, y_train)
-    return model, x_test, y_test, x_train, y_train, [str(c) for c in x.columns]
+def fit(split: Split):
+    """Return (model, x_test, y_test, n_train, columns), arrays as float64."""
+    x_train, y_train = features(split.train)
+    columns = [str(c) for c in x_train.columns]
+    x_test, y_test = features(split.test, columns)
+    model = LinearRegression().fit(x_train.values.astype(float), y_train.values.astype(float))
+    return model, x_test.values.astype(float), y_test.values.astype(float), len(x_train), columns
 
 
 def input_ranges(rows: pd.DataFrame) -> dict[str, dict[str, float]]:
@@ -142,14 +175,23 @@ def input_ranges(rows: pd.DataFrame) -> dict[str, dict[str, float]]:
     }
 
 
-def metrics(model: LinearRegression, x_test, y_test, n_train: int) -> dict:
+def in_range(rows: pd.DataFrame, ranges: dict[str, dict[str, float]]) -> pd.Series:
+    """Rows the API would price: every feature inside the training ranges (#4). Uses no price."""
+    ok = pd.Series(True, index=rows.index)
+    for f, r in ranges.items():
+        ok &= rows[f].between(r["min"], r["max"])
+    return ok
+
+
+def metrics(model: LinearRegression, x_test, y_test, n_train: int, n_out_of_range: int) -> dict:
     pred = model.predict(x_test)
     pct = np.abs(pred - y_test) / y_test * 100
     return {
-        "note": "Test rows still shaped the cleaning filters (#9), so these overstate real accuracy.",
+        "note": "Held-out rows the API would accept: split before any price-based filter (#9), never filtered on price.",
         "currency": CURRENCY,
         "n_train_rows": n_train,
         "n_test_rows": int(len(y_test)),
+        "n_test_rows_outside_input_ranges": n_out_of_range,
         "r2_test": round(float(model.score(x_test, y_test)), 6),
         "mae_test": round(float(np.mean(np.abs(pred - y_test))), 2),
         "median_abs_pct_error_test": round(float(np.median(pct)), 4),
@@ -167,9 +209,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     raw = pd.read_csv(args.data)
-    counts = location_counts(_drop_na(raw))
-    rows = clean(raw)
-    model, x_test, y_test, x_train, _, columns = fit(rows)
+    split = prepare(raw)
+    counts = location_counts(split.train_before_filters)
+    model, x_test, y_test, n_train, columns = fit(split)
+    rows = split.train
+    ranges = input_ranges(rows)
+    # The API refuses inputs outside these ranges (#4), so score only the rows it would price.
+    keep = in_range(split.test, ranges).values
 
     args.out.mkdir(parents=True, exist_ok=True)
     save_file(
@@ -183,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
         "data_columns": columns,
     })
 
-    rare = counts[counts <= RARE_LOCATION_THRESHOLD]
+    rare = counts[counts.index.isin(split.rare_locations)]
     _write_json(args.out / "model_metadata.json", {
         "schema_version": SCHEMA_VERSION,
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -200,9 +246,9 @@ def main(argv: list[str] | None = None) -> int:
             "bucketed_locations_count": int(rare.shape[0]),
             "bucketed_total_rows_count": int(rare.sum()),
             "distinct_locations_pre_bucket": int(counts.shape[0]),
-            "distinct_locations_post_bucket": int(_bucket_rare_locations(_drop_na(raw)).location.nunique()),
+            "distinct_locations_post_bucket": int(rows.location.nunique()),
         },
-        "input_ranges": input_ranges(rows),
+        "input_ranges": ranges,
         "random_state": RANDOM_STATE,
         "test_size": TEST_SIZE,
         "data_sha256": _sha256(args.data),
@@ -215,7 +261,9 @@ def main(argv: list[str] | None = None) -> int:
         },
     })
 
-    _write_json(args.out / "metrics.json", metrics(model, x_test, y_test, n_train=len(x_train)))
+    _write_json(args.out / "metrics.json", metrics(
+        model, x_test[keep], y_test[keep], n_train=n_train, n_out_of_range=int((~keep).sum())
+    ))
     print(f"Wrote {MODEL_FILE}, columns.json, model_metadata.json and metrics.json to {args.out}")
     return 0
 
