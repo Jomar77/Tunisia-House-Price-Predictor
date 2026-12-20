@@ -71,9 +71,11 @@ The frontend will be available at `http://localhost:5173`.
 ├── artifacts/                # Exported model artifacts (canonical location)
 │   ├── columns.json          # Feature schema (source of truth)
 │   ├── model_metadata.json   # Model training metadata
+│   ├── metrics.json          # Test-set scores from the last training run
 │   └── tunisia_home_prices_model.safetensors  # Model weights
 ├── ml/                       # Training side (not shipped in the API image)
-│   ├── notebooks/main.ipynb  # Training pipeline
+│   ├── train.py              # Training pipeline: python -m ml.train
+│   ├── notebooks/main.ipynb  # Exploration only
 │   ├── data/data.csv         # Training data
 │   ├── scripts/              # verify_export.py (export parity), dataScrape.py (legacy)
 │   ├── monitoring/           # SQL drift checks
@@ -110,13 +112,14 @@ The model is trained on Tunisian house price data. The backend uses the feature-
 
 ## 🧠 Model Training
 
-The model is trained using the Jupyter notebook `main.ipynb`:
+One command rebuilds every artifact from `ml/data/data.csv`:
 
-1. Data cleaning and outlier removal
-2. Feature engineering for the Tunisian property dataset
-3. Model training
-4. Export to Safetensors format
-5. Generate `columns.json` and `model_metadata.json`
+```sh
+pip install -r requirements-ml.txt
+python -m ml.train   # writes columns.json, model_metadata.json, metrics.json and the weights into artifacts/
+```
+
+Seeds are fixed, so two runs give byte-identical weights. `tests/test_train.py` checks that the committed artifacts match a fresh run, so rerun the script after any change under `ml/`. The notebook is for exploration only.
 
 ## 🔐 Security & Best Practices
 

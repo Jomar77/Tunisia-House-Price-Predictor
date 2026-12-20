@@ -1,0 +1,9 @@
+{
+  "note": "Test rows still shaped the cleaning filters (#9), so these overstate real accuracy.",
+  "currency": "EUR",
+  "n_train_rows": 1144,
+  "n_test_rows": 287,
+  "r2_test": 0.844472,
+  "mae_test": 45025.18,
+  "median_abs_pct_error_test": 19.1586
+}
