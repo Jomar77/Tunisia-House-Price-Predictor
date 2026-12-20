@@ -40,6 +40,11 @@ def test_summary_rounds_and_counts():
     }
 
 
+def test_summary_refuses_non_positive_prices():
+    with pytest.raises(ValueError):
+        summary(np.array([100.0, 0.0]), np.array([90.0, 10.0]))
+
+
 def test_summary_of_no_rows_is_none():
     assert summary(np.array([]), np.array([])) is None
 

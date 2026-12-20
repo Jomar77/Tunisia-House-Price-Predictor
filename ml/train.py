@@ -127,6 +127,7 @@ def _remove_room_outliers(df: pd.DataFrame) -> pd.DataFrame:
 class Split:
     train: pd.DataFrame  # bucketed and outlier-filtered, ready to fit
     test: pd.DataFrame  # bucketed with the training list only; never filtered on price
+    test_raw: pd.DataFrame  # the same test rows with their original locations, as a user would send them
     train_before_filters: pd.DataFrame  # training rows before bucketing and outlier filters
     rare_locations: set[str]
 
@@ -142,7 +143,8 @@ def prepare(raw: pd.DataFrame) -> Split:
     train["price_per_m2"] = train[TARGET] / train["area"]
     train = _remove_room_outliers(_remove_price_per_m2_outliers(train)).drop(columns="price_per_m2")
     test = _bucket(te, set(train["location"]) - {"other"})
-    return Split(train=train.sort_index(), test=test.sort_index(), train_before_filters=tr, rare_locations=rare)
+    return Split(train=train.sort_index(), test=test.sort_index(), test_raw=te.sort_index(),
+                 train_before_filters=tr, rare_locations=rare)
 
 
 def load_split(path: Path = DATA) -> Split:
@@ -186,11 +188,25 @@ def in_range(rows: pd.DataFrame, ranges: dict[str, dict[str, float]]) -> pd.Seri
 
 
 def predict_with(weights: Path, columns_file: Path, rows: pd.DataFrame) -> np.ndarray:
-    """Price rows with saved artifacts, the way the API does: x·coef + intercept."""
-    tensors = load_file(str(weights))
-    columns = json.loads(columns_file.read_text(encoding="utf-8"))["data_columns"]
-    x, _ = features(rows, columns)
-    return x.values.astype(float) @ tensors["coef"] + float(tensors["intercept"][0])
+    """Price rows exactly as the API would, with its own vectorizer and model adapter.
+
+    rows carry their original locations; a model that doesn't know one prices it as
+    "other", as the API does. Comparing models this way keeps it fair when their
+    location lists differ.
+    """
+    from backend.adapters.inference.safetensors_model import SafetensorsLinearModel
+    from backend.domain.vectorizer import FeatureVectorizer
+
+    if not weights.exists():
+        raise SystemExit(f"No baseline model at {weights}. Pass --baseline DIR with saved artifacts.")
+    contract = json.loads(columns_file.read_text(encoding="utf-8"))
+    vectorizer = FeatureVectorizer(contract["data_columns"], contract["numeric_features"])
+    model = SafetensorsLinearModel()
+    model.load(weights)
+    return np.array([
+        model.predict(vectorizer.vectorize(r.area, r.rooms, r.bathrooms, r.age, r.location))
+        for r in rows.itertuples()
+    ])
 
 
 def model_report(description: str, weights_sha256: str, rows: pd.DataFrame, pred: np.ndarray,
@@ -230,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
     ranges = input_ranges(rows)
     # The API refuses inputs outside these ranges (#4), so score only the rows it would price.
     keep = in_range(split.test, ranges).values
-    scored = split.test[keep]
+    scored = split.test_raw[keep]
     top_locations = [str(loc) for loc in counts.head(TOP_N_LOCATIONS).index]
 
     # Price the test rows with the baseline before --out (often the same folder) is overwritten.
@@ -300,7 +316,8 @@ def main(argv: list[str] | None = None) -> int:
             ),
             "candidate": model_report(
                 "The model this run trained and wrote to --out.",
-                _sha256(args.out / MODEL_FILE), scored, model.predict(x_test[keep]), top_locations,
+                _sha256(args.out / MODEL_FILE), scored,
+                predict_with(args.out / MODEL_FILE, args.out / "columns.json", scored), top_locations,
             ),
         },
     })
