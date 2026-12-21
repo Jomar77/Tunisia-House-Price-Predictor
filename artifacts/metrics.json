@@ -7,6 +7,28 @@
     "n_rows_outside_input_ranges": 26,
     "rule": "20% split with random_state 10, after deduplication"
   },
+  "experiments": [
+    {
+      "name": "ridge_log_without_age",
+      "description": "The shipped model with age left out, on the same rows (D3). Dropping age would also let training keep the rows that lack it; not measured here.",
+      "overall": {
+        "n_rows": 511,
+        "median_abs_pct_error": 24.4673,
+        "mae": 65613.21,
+        "share_within_20_pct": 0.4247
+      }
+    },
+    {
+      "name": "boosted_trees_log",
+      "description": "scikit-learn HistGradientBoostingRegressor on log price, default settings (D2).",
+      "overall": {
+        "n_rows": 511,
+        "median_abs_pct_error": 25.8643,
+        "mae": 72423.07,
+        "share_within_20_pct": 0.407
+      }
+    }
+  ],
   "models": {
     "baseline": {
       "description": "The model in the baseline folder before this run (by default the committed one).",
@@ -141,134 +163,134 @@
       }
     },
     "candidate": {
-      "description": "The model this run trained and wrote to --out.",
-      "weights_sha256": "fdb1ee9e56894dc63e02616ce965d5f0f5e5a88cbb7d213747ba0a335d612779",
+      "description": "The model this run trained and wrote to --out: ridge on log price (#12).",
+      "weights_sha256": "90bb043e4f18a66601c276fd9c2ddcad1addad33d2d9626976975c20ad46cfe0",
       "overall": {
         "n_rows": 511,
-        "median_abs_pct_error": 27.2323,
-        "mae": 74705.35,
-        "share_within_20_pct": 0.3777
+        "median_abs_pct_error": 24.6857,
+        "mae": 65871.7,
+        "share_within_20_pct": 0.4227
       },
       "by_location": {
         "Hammamet": {
           "n_rows": 22,
-          "median_abs_pct_error": 15.9312,
-          "mae": 46263.42,
-          "share_within_20_pct": 0.6818
+          "median_abs_pct_error": 22.6745,
+          "mae": 46022.64,
+          "share_within_20_pct": 0.4545
         },
         "Djerba": {
           "n_rows": 13,
-          "median_abs_pct_error": 17.9099,
-          "mae": 42463.0,
-          "share_within_20_pct": 0.5385
+          "median_abs_pct_error": 15.5831,
+          "mae": 32577.38,
+          "share_within_20_pct": 0.6154
         },
         "Hammamet Nord": {
           "n_rows": 18,
-          "median_abs_pct_error": 22.6865,
-          "mae": 75963.93,
-          "share_within_20_pct": 0.3889
+          "median_abs_pct_error": 14.0074,
+          "mae": 61542.03,
+          "share_within_20_pct": 0.6667
         },
         "Cité Ennasr 2": {
           "n_rows": 27,
-          "median_abs_pct_error": 38.26,
-          "mae": 46426.13,
-          "share_within_20_pct": 0.3333
+          "median_abs_pct_error": 22.3613,
+          "mae": 36420.42,
+          "share_within_20_pct": 0.4444
         },
         "La Soukra": {
           "n_rows": 24,
-          "median_abs_pct_error": 36.764,
-          "mae": 60208.78,
-          "share_within_20_pct": 0.2917
+          "median_abs_pct_error": 27.7369,
+          "mae": 49802.69,
+          "share_within_20_pct": 0.375
         },
         "Cité El Wafa": {
           "n_rows": 14,
-          "median_abs_pct_error": 19.2692,
-          "mae": 19015.46,
-          "share_within_20_pct": 0.5
+          "median_abs_pct_error": 11.4439,
+          "mae": 11873.31,
+          "share_within_20_pct": 0.8571
         },
         "Les Jardins de Carthage": {
           "n_rows": 19,
-          "median_abs_pct_error": 22.6932,
-          "mae": 45715.99,
-          "share_within_20_pct": 0.4211
+          "median_abs_pct_error": 19.532,
+          "mae": 41989.3,
+          "share_within_20_pct": 0.5263
         },
         "Aouina": {
           "n_rows": 14,
-          "median_abs_pct_error": 18.3149,
-          "mae": 23045.7,
-          "share_within_20_pct": 0.6429
+          "median_abs_pct_error": 14.206,
+          "mae": 17517.32,
+          "share_within_20_pct": 0.5714
         },
         "Kélibia": {
           "n_rows": 16,
-          "median_abs_pct_error": 39.8332,
-          "mae": 64710.85,
-          "share_within_20_pct": 0.4375
+          "median_abs_pct_error": 33.4536,
+          "mae": 29310.12,
+          "share_within_20_pct": 0.0625
         },
         "Ain Zaghouan Nord": {
           "n_rows": 15,
-          "median_abs_pct_error": 25.2043,
-          "mae": 23945.82,
-          "share_within_20_pct": 0.4
+          "median_abs_pct_error": 27.2959,
+          "mae": 35451.24,
+          "share_within_20_pct": 0.2
         },
         "Chotrana 1": {
           "n_rows": 8,
-          "median_abs_pct_error": 22.2989,
-          "mae": 64074.71,
+          "median_abs_pct_error": 35.5341,
+          "mae": 87557.86,
           "share_within_20_pct": 0.375
         },
         "La Marsa": {
           "n_rows": 13,
-          "median_abs_pct_error": 48.595,
-          "mae": 266471.8,
-          "share_within_20_pct": 0.1538
+          "median_abs_pct_error": 33.636,
+          "mae": 228920.25,
+          "share_within_20_pct": 0.3846
         },
         "Hammamet Sud": {
           "n_rows": 14,
-          "median_abs_pct_error": 48.1794,
-          "mae": 123276.18,
-          "share_within_20_pct": 0.4286
+          "median_abs_pct_error": 13.7763,
+          "mae": 75077.17,
+          "share_within_20_pct": 0.5714
         },
         "Sahloul": {
           "n_rows": 7,
-          "median_abs_pct_error": 8.8322,
-          "mae": 20498.25,
+          "median_abs_pct_error": 13.4529,
+          "mae": 16499.23,
           "share_within_20_pct": 0.5714
         },
         "El Menzah 9": {
           "n_rows": 4,
-          "median_abs_pct_error": 15.4212,
-          "mae": 585888.92,
-          "share_within_20_pct": 0.5
+          "median_abs_pct_error": 33.8512,
+          "mae": 616060.84,
+          "share_within_20_pct": 0.25
         },
         "Les Berges Du Lac 2": {
           "n_rows": 10,
-          "median_abs_pct_error": 38.7961,
-          "mae": 87690.64,
-          "share_within_20_pct": 0.2
+          "median_abs_pct_error": 29.7892,
+          "mae": 65339.85,
+          "share_within_20_pct": 0.4
         },
         "Yasmine Hammamet": {
           "n_rows": 5,
-          "median_abs_pct_error": 28.2016,
-          "mae": 84271.18,
-          "share_within_20_pct": 0.2
+          "median_abs_pct_error": 18.4616,
+          "mae": 48759.19,
+          "share_within_20_pct": 0.6
         },
         "Nabeul": {
           "n_rows": 14,
-          "median_abs_pct_error": 34.8188,
-          "mae": 61198.45,
-          "share_within_20_pct": 0.2143
+          "median_abs_pct_error": 34.1094,
+          "mae": 61249.76,
+          "share_within_20_pct": 0.4286
         },
         "Gammarth": {
           "n_rows": 8,
-          "median_abs_pct_error": 45.8269,
-          "mae": 369629.55,
-          "share_within_20_pct": 0.25
+          "median_abs_pct_error": 41.1246,
+          "mae": 369145.76,
+          "share_within_20_pct": 0.375
         },
         "Le Bardo": {
           "n_rows": 4,
-          "median_abs_pct_error": 29.3103,
-          "mae": 65896.6,
-          "share_within_20_pct": 0.25
+          "median_abs_pct_error": 53.3472,
+          "mae": 98176.08,
+          "share_within_20_pct": 0.0
         }
       }
     }

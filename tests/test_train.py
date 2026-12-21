@@ -86,9 +86,12 @@ def test_committed_artifacts_match_a_fresh_run(run):
     fresh = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
     committed_m = json.loads((ARTIFACTS / "metrics.json").read_text(encoding="utf-8"))
     fresh_m = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
-    # The candidate's hash moves with the last bits of its weights, so leave it out.
+    # The candidate's hash moves with the last bits of its weights, so leave it out. The
+    # baseline differs by design: the committed file compares with the model it replaced,
+    # a fresh run with the committed one.
     for m in (committed_m, fresh_m):
         m["models"]["candidate"].pop("weights_sha256")
+        m["models"].pop("baseline")
     fresh_f, committed_f = _flat(fresh_m), _flat(committed_m)
     assert fresh_f.keys() == committed_f.keys()
     for key, value in committed_f.items():

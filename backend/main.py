@@ -128,15 +128,15 @@ async def lifespan(app: FastAPI):
             numeric_features=numeric_features
         )
         
+        with open(metadata_path, "r", encoding="utf-8") as f:
+            metadata = json.load(f)
+
         # Load model from Safetensors
         logger.info(f"🧠 Loading model from {model_path}")
-        model = SafetensorsLinearModel()
+        model = SafetensorsLinearModel(target_transform=metadata.get("target_transform"))
         model.load(model_path)
         
         logger.info(f"✅ Model loaded: {model.get_feature_count()} features")
-        
-        with open(metadata_path, "r", encoding="utf-8") as f:
-            metadata = json.load(f)
 
         # Initialize predictor service
         predictor_service = PricePredictorService(

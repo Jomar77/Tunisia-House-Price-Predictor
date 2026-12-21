@@ -24,7 +24,8 @@ import pandas as pd
 import safetensors
 import sklearn
 from safetensors.numpy import save_file
-from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import RidgeCV
 from sklearn.model_selection import train_test_split
 
 from ml.evaluate import summary
@@ -46,6 +47,10 @@ RANDOM_STATE = 10
 EUR_PER_TND = 0.31  # the fixed rate the dataset was built with
 RATE_TOLERANCE = 0.01
 DUPLICATE_KEY = ["price_eur", "location", "area", "rooms"]
+# Ridge on log(price) (#12): no negative estimates, and multiplicative effects per feature.
+# The penalty is picked from these by leave-one-out on the training rows only.
+TARGET_TRANSFORM = "log"
+RIDGE_ALPHAS = [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
 
 # Columns the notebook kept. NA is dropped across all of them, not only the features.
 KEPT_COLUMNS = [
@@ -160,11 +165,14 @@ def features(rows: pd.DataFrame, columns: list[str] | None = None) -> tuple[pd.D
 
 
 def fit(split: Split):
-    """Return (model, x_test, y_test, n_train, columns), arrays as float64."""
+    """Return (model, x_test, y_test, n_train, columns), arrays as float64.
+
+    The model predicts log(price); y_test stays in euros.
+    """
     x_train, y_train = features(split.train)
     columns = [str(c) for c in x_train.columns]
     x_test, y_test = features(split.test, columns)
-    model = LinearRegression().fit(x_train.values.astype(float), y_train.values.astype(float))
+    model = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_train.values.astype(float), np.log(y_train.values.astype(float)))
     return model, x_test.values.astype(float), y_test.values.astype(float), len(x_train), columns
 
 
@@ -199,12 +207,41 @@ def predict_with(weights: Path, columns_file: Path, rows: pd.DataFrame) -> np.nd
 
     contract = json.loads(columns_file.read_text(encoding="utf-8"))
     vectorizer = FeatureVectorizer(contract["data_columns"], contract["numeric_features"])
-    model = SafetensorsLinearModel()
+    metadata_file = weights.parent / "model_metadata.json"
+    metadata = json.loads(metadata_file.read_text(encoding="utf-8")) if metadata_file.exists() else {}
+    model = SafetensorsLinearModel(target_transform=metadata.get("target_transform"))
     model.load(weights)
     return np.array([
         model.predict(vectorizer.vectorize(r.area, r.rooms, r.bathrooms, r.age, r.location))
         for r in rows.itertuples()
     ])
+
+
+def experiments(split: Split, keep: np.ndarray) -> list[dict]:
+    """Offline comparisons for #12 and decisions D2 and D3 in #2. Same training and test rows."""
+    x_train, y_train = features(split.train)
+    columns = [str(c) for c in x_train.columns]
+    x_test, _ = features(split.test, columns)
+    x_test = x_test[keep]
+    y_test = split.test[TARGET].values[keep].astype(float)
+    log_y = np.log(y_train.values.astype(float))
+    no_age = [c for c in columns if c != "age"]
+
+    ridge_no_age = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_train[no_age].values.astype(float), log_y)
+    trees = HistGradientBoostingRegressor(random_state=RANDOM_STATE).fit(x_train.values.astype(float), log_y)
+    return [
+        {
+            "name": "ridge_log_without_age",
+            "description": "The shipped model with age left out, on the same rows (D3). "
+                           "Dropping age would also let training keep the rows that lack it; not measured here.",
+            "overall": summary(y_test, np.exp(ridge_no_age.predict(x_test[no_age].values.astype(float)))),
+        },
+        {
+            "name": "boosted_trees_log",
+            "description": "scikit-learn HistGradientBoostingRegressor on log price, default settings (D2).",
+            "overall": summary(y_test, np.exp(trees.predict(x_test.values.astype(float)))),
+        },
+    ]
 
 
 def model_report(description: str, weights_sha256: str, rows: pd.DataFrame, pred: np.ndarray,
@@ -270,6 +307,8 @@ def main(argv: list[str] | None = None) -> int:
     _write_json(args.out / "model_metadata.json", {
         "schema_version": SCHEMA_VERSION,
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
+        "target_transform": TARGET_TRANSFORM,
+        "model": {"type": "ridge", "alpha": float(model.alpha_)},
         "currency": CURRENCY,
         "top_n_locations": TOP_N_LOCATIONS,
         "rare_location_threshold": RARE_LOCATION_THRESHOLD,
@@ -309,13 +348,14 @@ def main(argv: list[str] | None = None) -> int:
             "n_rows_outside_input_ranges": int((~keep).sum()),
             "rule": f"{TEST_SIZE:.0%} split with random_state {RANDOM_STATE}, after deduplication",
         },
+        "experiments": experiments(split, keep),
         "models": {
             "baseline": model_report(
                 "The model in the baseline folder before this run (by default the committed one).",
                 baseline_sha, scored, baseline_pred, top_locations,
             ),
             "candidate": model_report(
-                "The model this run trained and wrote to --out.",
+                "The model this run trained and wrote to --out: ridge on log price (#12).",
                 _sha256(args.out / MODEL_FILE), scored,
                 predict_with(args.out / MODEL_FILE, args.out / "columns.json", scored), top_locations,
             ),

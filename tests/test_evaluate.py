@@ -77,6 +77,9 @@ def test_committed_metrics_match_the_schema():
     for e in m["experiments"]:
         assert set(e) == {"name", "description", "overall"}
         _check_summary(e["overall"])
+    # #12: a new model ships only if its median error is no worse than the one it replaced.
+    assert (m["models"]["candidate"]["overall"]["median_abs_pct_error"]
+            <= m["models"]["baseline"]["overall"]["median_abs_pct_error"])
     # Same test rows for both models.
     assert m["models"]["baseline"]["by_location"].keys() == m["models"]["candidate"]["by_location"].keys()
     for loc, s in m["models"]["baseline"]["by_location"].items():
