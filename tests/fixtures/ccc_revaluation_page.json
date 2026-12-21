@@ -1,0 +1,240 @@
+{
+ "_note": "Attribute values from CCC CorporateData/Rating/MapServer/2, first 5 features read 20 Dec 2026. Geometry is made up (simple rectangles in NZTM) for tests.",
+ "features": [
+  {
+   "attributes": {
+    "drvRevaluationRatingUnitID": 1,
+    "RatingUnitID": 128352,
+    "ParcelOfLandId": 1127831,
+    "ValuationRollNumber": "23446",
+    "StreetAddress": "28 Elmslie Grove",
+    "LocalityName": "Halswell",
+    "CurrentRevisionDate": 1753963200000,
+    "CurrentCapitalValue": 950000,
+    "CurrentLandValue": 530000,
+    "CurrentImprovementValue": 420000,
+    "PendingRevisionDate": null,
+    "PendingCapitalValue": null,
+    "PendingLandValue": null,
+    "PendingImprovementValue": null,
+    "PercentChange": 0.0,
+    "LandUseDescription": "Residential, single unit",
+    "PropertyDifferentialCategory": "Residential"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1565000,
+       5176000
+      ],
+      [
+       1565000,
+       5176030
+      ],
+      [
+       1565020,
+       5176030
+      ],
+      [
+       1565020,
+       5176000
+      ],
+      [
+       1565000,
+       5176000
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "drvRevaluationRatingUnitID": 2,
+    "RatingUnitID": 94264,
+    "ParcelOfLandId": 1049699,
+    "ValuationRollNumber": "22802",
+    "StreetAddress": "54 Effingham Street",
+    "LocalityName": "North New Brighton",
+    "CurrentRevisionDate": 1753963200000,
+    "CurrentCapitalValue": 590000,
+    "CurrentLandValue": 260000,
+    "CurrentImprovementValue": 330000,
+    "PendingRevisionDate": null,
+    "PendingCapitalValue": null,
+    "PendingLandValue": null,
+    "PendingImprovementValue": null,
+    "PercentChange": 0.0,
+    "LandUseDescription": "Residential, single unit",
+    "PropertyDifferentialCategory": "Residential"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1580000,
+       5183000
+      ],
+      [
+       1580000,
+       5183025
+      ],
+      [
+       1580025,
+       5183025
+      ],
+      [
+       1580025,
+       5183000
+      ],
+      [
+       1580000,
+       5183000
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "drvRevaluationRatingUnitID": 5,
+    "RatingUnitID": 59448,
+    "ParcelOfLandId": 1082716,
+    "ValuationRollNumber": "22400",
+    "StreetAddress": "5 Griffiths Avenue",
+    "LocalityName": "Bromley",
+    "CurrentRevisionDate": 1753963200000,
+    "CurrentCapitalValue": 490000,
+    "CurrentLandValue": 325000,
+    "CurrentImprovementValue": 165000,
+    "PendingRevisionDate": null,
+    "PendingCapitalValue": null,
+    "PendingLandValue": null,
+    "PendingImprovementValue": null,
+    "PercentChange": 0.0,
+    "LandUseDescription": "Residential, single unit",
+    "PropertyDifferentialCategory": "Residential"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1576000,
+       5180000
+      ],
+      [
+       1576000,
+       5180040
+      ],
+      [
+       1576015,
+       5180040
+      ],
+      [
+       1576015,
+       5180000
+      ],
+      [
+       1576000,
+       5180000
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "drvRevaluationRatingUnitID": 10,
+    "RatingUnitID": 119404,
+    "ParcelOfLandId": 1022257,
+    "ValuationRollNumber": "23451",
+    "StreetAddress": "15 Petworth Place",
+    "LocalityName": "Westmorland",
+    "CurrentRevisionDate": 1753963200000,
+    "CurrentCapitalValue": 890000,
+    "CurrentLandValue": 490000,
+    "CurrentImprovementValue": 400000,
+    "PendingRevisionDate": null,
+    "PendingCapitalValue": null,
+    "PendingLandValue": null,
+    "PendingImprovementValue": null,
+    "PercentChange": 0.0,
+    "LandUseDescription": "Residential, single unit",
+    "PropertyDifferentialCategory": "Residential"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1568000,
+       5174000
+      ],
+      [
+       1568000,
+       5174030
+      ],
+      [
+       1568030,
+       5174030
+      ],
+      [
+       1568030,
+       5174000
+      ],
+      [
+       1568000,
+       5174000
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "drvRevaluationRatingUnitID": 12,
+    "RatingUnitID": 137119,
+    "ParcelOfLandId": 1136614,
+    "ValuationRollNumber": "22700",
+    "StreetAddress": "100B/113 Worcester Street",
+    "LocalityName": "Central City",
+    "CurrentRevisionDate": 1753963200000,
+    "CurrentCapitalValue": 145000,
+    "CurrentLandValue": 75000,
+    "CurrentImprovementValue": 70000,
+    "PendingRevisionDate": null,
+    "PendingCapitalValue": null,
+    "PendingLandValue": null,
+    "PendingImprovementValue": null,
+    "PercentChange": 0.0,
+    "LandUseDescription": "Residential, single unit",
+    "PropertyDifferentialCategory": "Business"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1570800,
+       5180500
+      ],
+      [
+       1570800,
+       5180510
+      ],
+      [
+       1570810,
+       5180510
+      ],
+      [
+       1570810,
+       5180500
+      ],
+      [
+       1570800,
+       5180500
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -68,3 +68,8 @@ SESSION_NOTES.md
 .playwright-mcp/
 # Claude test lock for bug fixes (see .claude/hooks/lock_tests.py)
 .claude/test-lock
+
+# NZ pulled data: rebuild with python -m ml.scripts.pull_rating_units
+ml/data/raw/
+ml/data/chch_*.csv
+ml/data/*.tmp
