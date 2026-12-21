@@ -245,10 +245,13 @@ def price_interval(split: Split, columns: list[str], ranges: dict) -> dict:
         model = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_fit.values.astype(float), np.log(y_fit.values.astype(float)))
         x_cal, y_cal = features(cal, columns)
         residuals.append(np.log(y_cal.values.astype(float)) - model.predict(x_cal.values.astype(float)))
-    r = np.concatenate(residuals)
+    r = np.sort(np.concatenate(residuals))
     n, tail = len(r), (1 - INTERVAL_COVERAGE) / 2
-    low = np.quantile(r, max(0.0, np.floor((n + 1) * tail) / n), method="lower")
-    high = np.quantile(r, min(1.0, np.ceil((n + 1) * (1 - tail)) / n), method="higher")
+    # The k-th smallest residual, with k from the finite-sample conformal correction.
+    k_low = int(np.floor((n + 1) * tail))
+    k_high = int(np.ceil((n + 1) * (1 - tail)))
+    low = r[max(k_low, 1) - 1]
+    high = r[min(k_high, n) - 1]
     return {
         "coverage": INTERVAL_COVERAGE,
         "log_residual_low": round(float(low), 6),
