@@ -55,6 +55,16 @@ class PricePredictorService:
                     f"the range the model was trained on"
                 )
     
+    def _range(self, predicted_price: float) -> tuple[float | None, float | None]:
+        """The 90% range (#13): the estimate scaled by stored quantiles of log residuals."""
+        interval = self.metadata.get("price_interval")
+        if not interval:
+            return None, None
+        return (
+            predicted_price * math.exp(interval["log_residual_low"]),
+            predicted_price * math.exp(interval["log_residual_high"]),
+        )
+
     def predict_price(
         self,
         area: float,
@@ -108,10 +118,13 @@ class PricePredictorService:
                 "These inputs are outside what the model can estimate"
             )
 
+        price_low, price_high = self._range(predicted_price)
         location_matched = location != "other" and location in self.vectorizer.feature_columns
 
         return {
             "predicted_price": predicted_price,
+            "price_low": price_low,
+            "price_high": price_high,
             "currency": self.currency,
             "location_used": location if location_matched else "other",
             "location_matched": location_matched,

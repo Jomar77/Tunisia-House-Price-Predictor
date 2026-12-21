@@ -26,7 +26,7 @@ import sklearn
 from safetensors.numpy import save_file
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import RidgeCV
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, train_test_split
 
 from ml.evaluate import summary
 
@@ -51,6 +51,8 @@ DUPLICATE_KEY = ["price_eur", "location", "area", "rooms"]
 # The penalty is picked from these by leave-one-out on the training rows only.
 TARGET_TRANSFORM = "log"
 RIDGE_ALPHAS = [0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0]
+INTERVAL_COVERAGE = 0.9  # the price range the API returns (#13)
+CONFORMAL_FOLDS = 5
 
 # Columns the notebook kept. NA is dropped across all of them, not only the features.
 KEPT_COLUMNS = [
@@ -217,6 +219,54 @@ def predict_with(weights: Path, columns_file: Path, rows: pd.DataFrame) -> np.nd
     ])
 
 
+def price_interval(split: Split, columns: list[str], ranges: dict) -> dict:
+    """Split-conformal 90% range on the log scale (#13), from out-of-fold residuals.
+
+    Residuals come from training rows *before* the price filters, because the API
+    prices unfiltered listings: each fold's rows are scored by a model fitted on the
+    filtered training rows outside that fold. One global interval: few locations have
+    enough rows for their own.
+    """
+    known = set(split.train["location"]) - {"other"}
+    rows = _bucket(split.train_before_filters, known)
+    rows = rows[in_range(rows, ranges)]
+    residuals = []
+    folds = KFold(CONFORMAL_FOLDS, shuffle=True, random_state=RANDOM_STATE)
+    for _, held_out in folds.split(rows):
+        cal = rows.iloc[held_out]
+        fit_rows = split.train[~split.train.index.isin(cal.index)]
+        x_fit, y_fit = features(fit_rows, columns)
+        model = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_fit.values.astype(float), np.log(y_fit.values.astype(float)))
+        x_cal, y_cal = features(cal, columns)
+        residuals.append(np.log(y_cal.values.astype(float)) - model.predict(x_cal.values.astype(float)))
+    tail = (1 - INTERVAL_COVERAGE) / 2
+    low, high = np.quantile(np.concatenate(residuals), [tail, 1 - tail])
+    return {
+        "coverage": INTERVAL_COVERAGE,
+        "log_residual_low": round(float(low), 6),
+        "log_residual_high": round(float(high), 6),
+        "method": f"{CONFORMAL_FOLDS}-fold out-of-fold log residuals on unfiltered training rows",
+    }
+
+
+def interval_report(rows: pd.DataFrame, pred: np.ndarray, interval: dict, top_locations: list[str]) -> dict:
+    """Share of real prices inside the range, overall and per top location."""
+    y = rows[TARGET].values.astype(float)
+    inside = (y >= pred * np.exp(interval["log_residual_low"])) & (y <= pred * np.exp(interval["log_residual_high"]))
+
+    def cover(mask: np.ndarray) -> dict:
+        return {"n_rows": int(mask.sum()), "coverage": round(float(inside[mask].mean()), 4)}
+
+    return {
+        "target_coverage": interval["coverage"],
+        "overall": cover(np.ones(len(y), dtype=bool)),
+        "by_location": {
+            loc: cover((rows["location"] == loc).values)
+            for loc in top_locations if (rows["location"] == loc).any()
+        },
+    }
+
+
 def experiments(split: Split, keep: np.ndarray) -> list[dict]:
     """Offline comparisons for #12 and decisions D2 and D3 in #2. Same training and test rows."""
     x_train, y_train = features(split.train)
@@ -291,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
     baseline_sha = _sha256(baseline_weights)
     baseline_pred = predict_with(baseline_weights, args.baseline / "columns.json", scored)
 
+    interval = price_interval(split, columns, ranges)
+
     args.out.mkdir(parents=True, exist_ok=True)
     save_file(
         {"coef": model.coef_, "intercept": np.array([model.intercept_])},
@@ -309,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
         "target_transform": TARGET_TRANSFORM,
         "model": {"type": "ridge", "alpha": float(model.alpha_)},
+        "price_interval": interval,
         "currency": CURRENCY,
         "top_n_locations": TOP_N_LOCATIONS,
         "rare_location_threshold": RARE_LOCATION_THRESHOLD,
@@ -337,6 +390,7 @@ def main(argv: list[str] | None = None) -> int:
         },
     })
 
+    candidate_pred = predict_with(args.out / MODEL_FILE, args.out / "columns.json", scored)
     _write_json(args.out / "metrics.json", {
         "note": "Both models scored on the same held-out rows: split before any price-based filter (#9), "
                 "never filtered on price, only rows the API would accept (#4). "
@@ -356,10 +410,10 @@ def main(argv: list[str] | None = None) -> int:
             ),
             "candidate": model_report(
                 "The model this run trained and wrote to --out: ridge on log price (#12).",
-                _sha256(args.out / MODEL_FILE), scored,
-                predict_with(args.out / MODEL_FILE, args.out / "columns.json", scored), top_locations,
+                _sha256(args.out / MODEL_FILE), scored, candidate_pred, top_locations,
             ),
         },
+        "interval": interval_report(scored, candidate_pred, interval, top_locations),
     })
     print(f"Wrote {MODEL_FILE}, columns.json, model_metadata.json and metrics.json to {args.out}")
     return 0
