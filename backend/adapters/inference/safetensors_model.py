@@ -14,7 +14,13 @@ class SafetensorsLinearModel:
     Provides zero-copy, secure model loading and inference.
     """
     
-    def __init__(self):
+    TRANSFORMS = (None, "log")
+
+    def __init__(self, target_transform: Optional[str] = None):
+        """target_transform: "log" when the weights predict log(price) (#12); None for price itself."""
+        if target_transform not in self.TRANSFORMS:
+            raise ValueError(f"Unknown target_transform: {target_transform!r}")
+        self.target_transform = target_transform
         self.coef: Optional[np.ndarray] = None
         self.intercept: Optional[np.ndarray] = None
         self._loaded = False
@@ -71,9 +77,12 @@ class SafetensorsLinearModel:
             )
         
         # Linear regression: y = w^T · x + b
-        prediction = np.dot(X, self.coef) + self.intercept[0]
-        
-        return float(prediction)
+        prediction = float(np.dot(X, self.coef) + self.intercept[0])
+        if self.target_transform == "log":
+            # An overflow gives inf, which the predictor refuses as out of range.
+            with np.errstate(over="ignore"):
+                return float(np.exp(prediction))
+        return prediction
     
     def get_feature_count(self) -> int:
         """Get expected number of input features."""
