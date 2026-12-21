@@ -46,6 +46,22 @@ def test_exported_weights_reproduce_sklearn_predictions(run):
     np.testing.assert_allclose(ours, model.predict(x_test), rtol=0, atol=1e-6)
 
 
+def test_the_model_is_fitted_on_log_price_and_says_so(run):
+    meta = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
+    assert meta["target_transform"] == "log"
+    # Weights on the log scale: the intercept is a log price, nowhere near a euro amount.
+    tensors = load_file(str(run / MODEL))
+    assert 5 < tensors["intercept"][0] < 20
+
+
+def test_experiments_compare_without_age_and_boosted_trees(run):
+    metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    names = {e["name"] for e in metrics["experiments"]}
+    assert {"ridge_log_without_age", "boosted_trees_log"} <= names
+    for e in metrics["experiments"]:
+        assert e["overall"]["n_rows"] > 0
+
+
 def _flat(d):
     """pytest.approx doesn't recurse into nested dicts, so compare flattened copies."""
     out = {}

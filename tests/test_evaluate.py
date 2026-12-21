@@ -62,7 +62,7 @@ def _check_summary(s):
 
 def test_committed_metrics_match_the_schema():
     m = json.loads((ROOT / "artifacts" / "metrics.json").read_text(encoding="utf-8"))
-    assert set(m) == {"note", "currency", "n_train_rows", "test_set", "models"}
+    assert set(m) == {"note", "currency", "n_train_rows", "test_set", "models", "experiments"}
     assert m["currency"] == "EUR"
     assert set(m["test_set"]) == {"n_rows", "n_rows_outside_input_ranges", "rule"}
     assert set(m["models"]) == {"baseline", "candidate"}
@@ -74,6 +74,9 @@ def test_committed_metrics_match_the_schema():
         assert 1 <= len(model["by_location"]) <= 20
         for s in model["by_location"].values():
             _check_summary(s)
+    for e in m["experiments"]:
+        assert set(e) == {"name", "description", "overall"}
+        _check_summary(e["overall"])
     # Same test rows for both models.
     assert m["models"]["baseline"]["by_location"].keys() == m["models"]["candidate"]["by_location"].keys()
     for loc, s in m["models"]["baseline"]["by_location"].items():
