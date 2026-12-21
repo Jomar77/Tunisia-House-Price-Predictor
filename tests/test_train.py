@@ -46,6 +46,17 @@ def test_exported_weights_reproduce_sklearn_predictions(run):
     np.testing.assert_allclose(ours, model.predict(x_test), rtol=0, atol=1e-6)
 
 
+def _flat(d):
+    """pytest.approx doesn't recurse into nested dicts, so compare flattened copies."""
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.update({f"{k}.{kk}": vv for kk, vv in _flat(v).items()})
+        else:
+            out[k] = v
+    return out
+
+
 def test_committed_artifacts_match_a_fresh_run(run):
     # The shipped model must be rebuildable: rerun `python -m ml.train` after any change to ml/.
     committed_w, fresh_w = load_file(str(ARTIFACTS / MODEL)), load_file(str(run / MODEL))
@@ -57,9 +68,18 @@ def test_committed_artifacts_match_a_fresh_run(run):
     )
     committed = json.loads((ARTIFACTS / "model_metadata.json").read_text(encoding="utf-8"))
     fresh = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
-    assert json.loads((ARTIFACTS / "metrics.json").read_text(encoding="utf-8")) == json.loads(
-        (run / "metrics.json").read_text(encoding="utf-8")
-    )
+    committed_m = json.loads((ARTIFACTS / "metrics.json").read_text(encoding="utf-8"))
+    fresh_m = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    # The candidate's hash moves with the last bits of its weights, so leave it out.
+    for m in (committed_m, fresh_m):
+        m["models"]["candidate"].pop("weights_sha256")
+    fresh_f, committed_f = _flat(fresh_m), _flat(committed_m)
+    assert fresh_f.keys() == committed_f.keys()
+    for key, value in committed_f.items():
+        if isinstance(value, (int, float)):
+            assert fresh_f[key] == pytest.approx(value, rel=1e-6), key
+        else:
+            assert fresh_f[key] == value, key
     for key in ["currency", "n_training_rows", "n_features", "input_ranges", "location_summary", "data_sha256"]:
         assert committed[key] == fresh[key], key
 
@@ -73,7 +93,47 @@ def test_metadata_records_versions_seed_and_data_hash(run):
 
 def test_metrics_are_measured_on_held_out_rows(run):
     metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
-    assert metrics["n_test_rows"] > 0 and metrics["n_train_rows"] > metrics["n_test_rows"]
-    assert 0 < metrics["r2_test"] <= 1
-    assert metrics["n_test_rows_outside_input_ranges"] >= 0
-    assert metrics["median_abs_pct_error_test"] > 0
+    n_test = metrics["test_set"]["n_rows"]
+    assert n_test > 0 and metrics["n_train_rows"] > n_test
+    assert metrics["test_set"]["n_rows_outside_input_ranges"] >= 0
+    for model in metrics["models"].values():
+        assert model["overall"]["n_rows"] == n_test
+        assert model["overall"]["median_abs_pct_error"] > 0
+
+
+def test_baseline_is_the_committed_model_and_candidate_is_this_run(run):
+    import hashlib
+
+    metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
+    assert metrics["models"]["baseline"]["weights_sha256"] == sha(ARTIFACTS / MODEL)
+    assert metrics["models"]["candidate"]["weights_sha256"] == sha(run / MODEL)
+
+
+def test_by_location_covers_the_top_training_locations(run):
+    metrics = json.loads((run / "metrics.json").read_text(encoding="utf-8"))
+    meta = json.loads((run / "model_metadata.json").read_text(encoding="utf-8"))
+    top = [t["location"] for t in meta["location_summary"]["top_locations"]]
+    by_loc = metrics["models"]["candidate"]["by_location"]
+    split = train.load_split()
+    ranges = train.input_ranges(split.train)
+    scored = split.test_raw[train.in_range(split.test, ranges).values]
+    assert set(by_loc) == {loc for loc in top if (scored["location"] == loc).any()}
+    assert all(by_loc[loc]["n_rows"] == int((scored["location"] == loc).sum()) for loc in by_loc)
+
+
+def test_baseline_is_priced_like_the_api_when_its_locations_differ(tmp_path):
+    # A model that knows A but not B prices B as "other", as the API's vectorizer does.
+    from safetensors.numpy import save_file
+    import pandas as pd
+
+    save_file({"coef": np.array([1.0, 0, 0, 0, 100.0, 1000.0]), "intercept": np.array([5.0])},
+              str(tmp_path / MODEL))
+    (tmp_path / "columns.json").write_text(json.dumps({
+        "numeric_features": ["area", "rooms", "bathrooms", "age"],
+        "data_columns": ["area", "rooms", "bathrooms", "age", "A", "other"],
+    }), encoding="utf-8")
+    rows = pd.DataFrame({"area": [50.0, 70.0], "rooms": [2, 3], "bathrooms": [1, 1], "age": [5.0, 5.0],
+                         "location": ["A", "B"]})
+    pred = train.predict_with(tmp_path / MODEL, tmp_path / "columns.json", rows)
+    np.testing.assert_allclose(pred, [50 + 100 + 5, 70 + 1000 + 5])
