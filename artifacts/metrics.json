@@ -299,7 +299,7 @@
     "target_coverage": 0.9,
     "overall": {
       "n_rows": 511,
-      "coverage": 0.8904
+      "coverage": 0.9022
     },
     "by_location": {
       "Hammamet": {
@@ -316,7 +316,7 @@
       },
       "Cité Ennasr 2": {
         "n_rows": 27,
-        "coverage": 0.963
+        "coverage": 1.0
       },
       "La Soukra": {
         "n_rows": 24,
@@ -352,7 +352,7 @@
       },
       "Hammamet Sud": {
         "n_rows": 14,
-        "coverage": 0.7857
+        "coverage": 0.8571
       },
       "Sahloul": {
         "n_rows": 7,

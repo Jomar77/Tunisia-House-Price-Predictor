@@ -139,6 +139,13 @@ class Split:
     rare_locations: set[str]
 
 
+def _filter_training(rows: pd.DataFrame, known: set[str]) -> pd.DataFrame:
+    """Bucket rare locations, then drop price outliers using these rows' prices only."""
+    rows = _bucket(rows, known)
+    rows["price_per_m2"] = rows[TARGET] / rows["area"]
+    return _remove_room_outliers(_remove_price_per_m2_outliers(rows)).drop(columns="price_per_m2")
+
+
 def prepare(raw: pd.DataFrame) -> Split:
     """Split first, then fit every price-based rule on the training rows only."""
     tr, te = split_rows(deduplicate(basic_clean(raw)))
@@ -146,9 +153,7 @@ def prepare(raw: pd.DataFrame) -> Split:
     rare = set(counts[counts <= RARE_LOCATION_THRESHOLD].index)
     known = set(counts.index) - rare
 
-    train = _bucket(tr, known)
-    train["price_per_m2"] = train[TARGET] / train["area"]
-    train = _remove_room_outliers(_remove_price_per_m2_outliers(train)).drop(columns="price_per_m2")
+    train = _filter_training(tr, known)
     test = _bucket(te, set(train["location"]) - {"other"})
     return Split(train=train.sort_index(), test=test.sort_index(), test_raw=te.sort_index(),
                  train_before_filters=tr, rare_locations=rare)
@@ -223,24 +228,27 @@ def price_interval(split: Split, columns: list[str], ranges: dict) -> dict:
     """Split-conformal 90% range on the log scale (#13), from out-of-fold residuals.
 
     Residuals come from training rows *before* the price filters, because the API
-    prices unfiltered listings: each fold's rows are scored by a model fitted on the
-    filtered training rows outside that fold. One global interval: few locations have
-    enough rows for their own.
+    prices unfiltered listings. Each fold's rows are scored by a model fitted on the
+    other training rows, with the price filters refitted on those rows alone, so no
+    calibration price shapes its model (#9). One global interval: few locations have
+    enough rows for their own. Quantiles use the finite-sample conformal correction.
     """
-    known = set(split.train["location"]) - {"other"}
+    known = set(split.train_before_filters["location"]) - split.rare_locations  # as prepare() buckets
     rows = _bucket(split.train_before_filters, known)
     rows = rows[in_range(rows, ranges)]
     residuals = []
     folds = KFold(CONFORMAL_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     for _, held_out in folds.split(rows):
         cal = rows.iloc[held_out]
-        fit_rows = split.train[~split.train.index.isin(cal.index)]
+        fit_rows = _filter_training(split.train_before_filters.drop(index=cal.index), known)
         x_fit, y_fit = features(fit_rows, columns)
         model = RidgeCV(alphas=RIDGE_ALPHAS).fit(x_fit.values.astype(float), np.log(y_fit.values.astype(float)))
         x_cal, y_cal = features(cal, columns)
         residuals.append(np.log(y_cal.values.astype(float)) - model.predict(x_cal.values.astype(float)))
-    tail = (1 - INTERVAL_COVERAGE) / 2
-    low, high = np.quantile(np.concatenate(residuals), [tail, 1 - tail])
+    r = np.concatenate(residuals)
+    n, tail = len(r), (1 - INTERVAL_COVERAGE) / 2
+    low = np.quantile(r, max(0.0, np.floor((n + 1) * tail) / n), method="lower")
+    high = np.quantile(r, min(1.0, np.ceil((n + 1) * (1 - tail)) / n), method="higher")
     return {
         "coverage": INTERVAL_COVERAGE,
         "log_residual_low": round(float(low), 6),

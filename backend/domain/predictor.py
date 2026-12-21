@@ -57,13 +57,11 @@ class PricePredictorService:
     
     def _range(self, predicted_price: float) -> tuple[float | None, float | None]:
         """The 90% range (#13): the estimate scaled by stored quantiles of log residuals."""
-        interval = self.metadata.get("price_interval")
-        if not interval:
+        interval = self.metadata.get("price_interval") or {}
+        low, high = interval.get("log_residual_low"), interval.get("log_residual_high")
+        if low is None or high is None:
             return None, None
-        return (
-            predicted_price * math.exp(interval["log_residual_low"]),
-            predicted_price * math.exp(interval["log_residual_high"]),
-        )
+        return predicted_price * math.exp(low), predicted_price * math.exp(high)
 
     def predict_price(
         self,
