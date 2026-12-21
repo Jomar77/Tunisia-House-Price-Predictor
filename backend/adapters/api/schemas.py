@@ -61,8 +61,8 @@ class PredictionResponse(BaseModel):
             "examples": [
                 {
                     "predicted_price": 250000.0,
-                    "price_low": 116000.0,
-                    "price_high": 465000.0,
+                    "price_low": 115000.0,
+                    "price_high": 474000.0,
                     "currency": "EUR",
                     "location_used": "Hammamet",
                     "location_matched": True,
