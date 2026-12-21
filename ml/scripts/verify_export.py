@@ -4,6 +4,8 @@ Parity testing for exported Safetensors linear regression.
 
 This script proves the backend NumPy implementation (np.dot) matches a
 scikit-learn LinearRegression reference built from the exported weights.
+Since #12 the weights predict log(price), so the parity holds on the log
+scale; the API applies exp afterwards (target_transform in model_metadata.json).
 
 Constraints:
 - No pickle/joblib deserialization
