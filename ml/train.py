@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 import safetensors
 import sklearn
-from safetensors.numpy import load_file, save_file
+from safetensors.numpy import save_file
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 
@@ -197,8 +197,6 @@ def predict_with(weights: Path, columns_file: Path, rows: pd.DataFrame) -> np.nd
     from backend.adapters.inference.safetensors_model import SafetensorsLinearModel
     from backend.domain.vectorizer import FeatureVectorizer
 
-    if not weights.exists():
-        raise SystemExit(f"No baseline model at {weights}. Pass --baseline DIR with saved artifacts.")
     contract = json.loads(columns_file.read_text(encoding="utf-8"))
     vectorizer = FeatureVectorizer(contract["data_columns"], contract["numeric_features"])
     model = SafetensorsLinearModel()
@@ -251,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
 
     # Price the test rows with the baseline before --out (often the same folder) is overwritten.
     baseline_weights = args.baseline / MODEL_FILE
+    if not baseline_weights.exists():
+        raise SystemExit(f"No baseline model at {baseline_weights}. Pass --baseline DIR with saved artifacts.")
     baseline_sha = _sha256(baseline_weights)
     baseline_pred = predict_with(baseline_weights, args.baseline / "columns.json", scored)
 
