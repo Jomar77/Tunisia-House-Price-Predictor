@@ -40,6 +40,23 @@ export interface MetadataResponse {
   currency: string;
   /** Accepted range per numeric input; missing on APIs older than #4. */
   input_ranges?: Partial<Record<NumericField, InputRange>>;
+  /** Measured on held-out rows (#22); null or missing if the API can't vouch for them. */
+  quality?: ModelQuality | null;
+}
+
+export interface QualityFigures {
+  n_rows: number;
+  median_abs_pct_error: number;
+  mae: number;
+  share_within_20_pct: number;
+}
+
+export interface ModelQuality {
+  overall: QualityFigures;
+  baseline: QualityFigures | null;
+  n_train_rows: number;
+  test_rule: string;
+  currency: string;
 }
 
 export type NumericField = 'area' | 'rooms' | 'bathrooms' | 'age';
