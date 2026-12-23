@@ -6,7 +6,7 @@ function ModelQualityFigures() {
   const { data, isLoading } = useMetadata();
   if (isLoading) return <p>Loading the measured figures…</p>;
   const q = data?.quality;
-  if (!q) return <p>The API isn't sending measured figures for this model right now.</p>;
+  if (!q?.overall) return <p>The API isn't sending measured figures for this model right now.</p>;
   const money = new Intl.NumberFormat('en', { style: 'currency', currency: q.currency, maximumFractionDigits: 0 });
   return (
     <>
@@ -23,7 +23,8 @@ function ModelQualityFigures() {
         </li>
       </ul>
       <p>
-        Measured on {q.overall.n_rows} held-out listings ({q.test_rule}); trained on {q.n_train_rows}.
+        Measured on {q.overall.n_rows} held-out listings ({q.test_rule}), leaving out {q.n_test_rows_refused} the
+        API would refuse; trained on {q.n_train_rows}.
         {q.baseline &&
           ` The model it replaced scored ${q.baseline.median_abs_pct_error.toFixed(1)}% typical error on the same rows.`}
       </p>
@@ -80,7 +81,7 @@ export function MachineLearningStory() {
         <h3>3. Model Training</h3>
         <p>
           <code>python -m ml.train</code> rebuilds every artifact from the CSV with fixed seeds. The model is
-          ridge regression on the log of the price, so its errors are relative rather than in euros; the API
+          ridge regression on the log of the price, so its errors are relative rather than absolute; the API
           turns its answer back into a price with <code>exp</code>. The ridge penalty is picked by
           cross-validation on the training rows only.
         </p>
@@ -95,9 +96,10 @@ export function MachineLearningStory() {
       <section>
         <h3>4. How Good Is It</h3>
         <p>
-          The test rows are split off before any step that looks at the price, so no cleaning rule learns
-          from them and none of them is thrown away for having an unusual price. They only include
-          listings the API would accept. The figures below are read from <code>metrics.json</code>, which
+          The test rows are split off before any cleaning rule that learns from prices; only a fixed
+          currency check, dropping rows with no price and removing duplicate listings come first. So no rule learns from the test
+          rows, and none of them is thrown away for having an unusual price. Test rows the API would refuse
+          (outside the trained input ranges) aren't scored. The figures below are read from <code>metrics.json</code>, which
           the training script writes, for the exact weights the API is serving.
         </p>
         <ModelQualityFigures />

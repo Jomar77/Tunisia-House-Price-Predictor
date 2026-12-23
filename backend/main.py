@@ -64,21 +64,27 @@ predictor_service: PricePredictorService = None
 def measured_quality(metrics: dict | None, served_sha256: str) -> dict | None:
     """Headline figures from metrics.json for the model being served (#22).
 
-    None when there are no metrics or they were measured on another model, so the
-    page never shows numbers that don't belong to the weights in use.
+    None when there are no metrics, they don't parse, or they were measured on
+    another model, so the page never shows numbers that don't belong to the
+    weights in use. An unreadable file never stops the API from starting.
     """
-    if not metrics:
+    try:
+        models = metrics["models"]
+        candidate = models["candidate"]
+        if candidate["weights_sha256"] != served_sha256 or not candidate["overall"]:
+            return None
+        baseline = models.get("baseline") or {}
+        return {
+            "overall": candidate["overall"],
+            # Left out when the baseline is these same weights: nothing was replaced.
+            "baseline": baseline.get("overall") if baseline.get("weights_sha256") != served_sha256 else None,
+            "n_train_rows": metrics["n_train_rows"],
+            "test_rule": metrics["test_set"]["rule"],
+            "n_test_rows_refused": metrics["test_set"]["n_rows_outside_input_ranges"],
+            "currency": metrics["currency"],
+        }
+    except (KeyError, TypeError, AttributeError):
         return None
-    candidate = metrics.get("models", {}).get("candidate", {})
-    if candidate.get("weights_sha256") != served_sha256:
-        return None
-    return {
-        "overall": candidate["overall"],
-        "baseline": metrics["models"].get("baseline", {}).get("overall"),
-        "n_train_rows": metrics["n_train_rows"],
-        "test_rule": metrics["test_set"]["rule"],
-        "currency": metrics["currency"],
-    }
 
 
 @asynccontextmanager
@@ -162,7 +168,7 @@ async def lifespan(app: FastAPI):
         try:
             with open(artifact_path("metrics.json"), "r", encoding="utf-8") as f:
                 metrics = json.load(f)
-        except FileNotFoundError:
+        except (OSError, ValueError):
             metrics = None
         quality = measured_quality(metrics, hashlib.sha256(model_path.read_bytes()).hexdigest())
         if quality is None:

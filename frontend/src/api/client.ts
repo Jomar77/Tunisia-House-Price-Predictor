@@ -56,6 +56,7 @@ export interface ModelQuality {
   baseline: QualityFigures | null;
   n_train_rows: number;
   test_rule: string;
+  n_test_rows_refused: number;
   currency: string;
 }
 
