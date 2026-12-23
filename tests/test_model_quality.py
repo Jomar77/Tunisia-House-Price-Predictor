@@ -41,3 +41,19 @@ def test_metadata_endpoint_returns_the_served_models_quality(client):
     resp = client.get("/api/v1/metadata")
     assert resp.status_code == 200
     assert resp.json()["quality"]["overall"] == METRICS["models"]["candidate"]["overall"]
+
+
+def test_no_quality_from_malformed_metrics():
+    assert measured_quality({"models": {"candidate": {"weights_sha256": SERVED_SHA}}}, SERVED_SHA) is None
+    assert measured_quality({"models": []}, SERVED_SHA) is None
+
+
+def test_no_baseline_when_it_is_the_same_model():
+    same = json.loads(json.dumps(METRICS))
+    same["models"]["baseline"]["weights_sha256"] = SERVED_SHA
+    assert measured_quality(same, SERVED_SHA)["baseline"] is None
+
+
+def test_quality_reports_how_many_held_out_rows_the_api_would_refuse():
+    q = measured_quality(METRICS, SERVED_SHA)
+    assert q["n_test_rows_refused"] == METRICS["test_set"]["n_rows_outside_input_ranges"]
