@@ -1,3 +1,37 @@
+import { useMetadata } from '../../hooks/useMetadata';
+
+const pct = (share: number) => `${Math.round(share * 100)}%`;
+
+function ModelQualityFigures() {
+  const { data, isLoading } = useMetadata();
+  if (isLoading) return <p>Loading the measured figures…</p>;
+  const q = data?.quality;
+  if (!q?.overall) return <p>The API isn't sending measured figures for this model right now.</p>;
+  const money = new Intl.NumberFormat('en', { style: 'currency', currency: q.currency, maximumFractionDigits: 0 });
+  return (
+    <>
+      <ul>
+        <li>
+          <strong>Typical error:</strong> half the estimates are within {q.overall.median_abs_pct_error.toFixed(1)}% of
+          the real price
+        </li>
+        <li>
+          <strong>Average miss:</strong> {money.format(q.overall.mae)}
+        </li>
+        <li>
+          <strong>Within 20%:</strong> {pct(q.overall.share_within_20_pct)} of estimates
+        </li>
+      </ul>
+      <p>
+        Measured on {q.overall.n_rows} held-out listings ({q.test_rule}), leaving out {q.n_test_rows_refused} the
+        API would refuse; trained on {q.n_train_rows}.
+        {q.baseline &&
+          ` The model it replaced scored ${q.baseline.median_abs_pct_error.toFixed(1)}% typical error on the same rows.`}
+      </p>
+    </>
+  );
+}
+
 export function MachineLearningStory() {
   return (
     <div className="story-content">
@@ -46,28 +80,34 @@ export function MachineLearningStory() {
       <section>
         <h3>3. Model Training</h3>
         <p>
-          The model starts with a simple baseline and iterates from there. Linear Regression
-          remains a good default if you want an interpretable model and a stable export contract.
+          <code>python -m ml.train</code> rebuilds every artifact from the CSV with fixed seeds. The model is
+          ridge regression on the log of the price, so its errors are relative rather than absolute; the API
+          turns its answer back into a price with <code>exp</code>. The ridge penalty is picked by
+          cross-validation on the training rows only.
         </p>
-        <p>The optimization target is mean squared error:</p>
         <div className="code-block">
           <code>
-            minimize (1 / n) * Σ(yᵢ - ŷᵢ)^2
+            minimize Σ(log yᵢ - xᵢ · w - b)² + α‖w‖²<br/>
+            ŷ = exp(x · w + b)
           </code>
         </div>
-        <p>The prediction equation used at inference time is:</p>
-        <div className="code-block">
-          <code>
-            ŷ = x · w + b
-          </code>
-        </div>
-        <p>
-          Train/test split and ShuffleSplit cross-validation are used to validate generalization before export.
-        </p>
       </section>
 
       <section>
-        <h3>4. Feature Vector Contract</h3>
+        <h3>4. How Good Is It</h3>
+        <p>
+          The test rows are split off before any cleaning rule that learns from prices. Only fixed rules
+          run before the split: a currency check, dropping rows with a missing field or an implausible
+          room count, and removing duplicate listings. So no rule learns from the test
+          rows, and none of them is thrown away for having an unusual price. Test rows the API would refuse
+          (outside the trained input ranges) aren't scored. The figures below are read from <code>metrics.json</code>, which
+          the training script writes, for the exact weights the API is serving.
+        </p>
+        <ModelQualityFigures />
+      </section>
+
+      <section>
+        <h3>5. Feature Vector Contract</h3>
         <p>
           Inference strictly follows <code>columns.json</code> ordering. For each request:
         </p>
@@ -87,7 +127,7 @@ export function MachineLearningStory() {
       </section>
 
       <section>
-        <h3>5. Notebook vs Production Runtime</h3>
+        <h3>6. Notebook vs Production Runtime</h3>
         <p>
           The notebook helper function raises an error for unknown locations, while production backend
           inference is more robust: it falls back to the <code>other</code> one-hot column when available.
@@ -99,7 +139,7 @@ export function MachineLearningStory() {
       </section>
 
       <section>
-        <h3>6. Secure Model Export</h3>
+        <h3>7. Secure Model Export</h3>
         <p>
           Instead of pickle/joblib, model parameters are exported with <strong>Safetensors</strong> using explicit keys:
         </p>

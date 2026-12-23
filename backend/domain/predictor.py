@@ -29,7 +29,7 @@ class PricePredictorService:
     Pure business logic - no framework dependencies.
     """
     
-    def __init__(self, model: ModelPort, vectorizer, metadata: dict | None = None):
+    def __init__(self, model: ModelPort, vectorizer, metadata: dict | None = None, quality: dict | None = None):
         """
         Initialize predictor with model and vectorizer.
         
@@ -37,10 +37,12 @@ class PricePredictorService:
             model: Model implementing ModelPort interface
             vectorizer: FeatureVectorizer instance
             metadata: Contents of model_metadata.json
+            quality: Measured figures for this model from metrics.json, if known
         """
         self.model = model
         self.vectorizer = vectorizer
         self.metadata = metadata or {}
+        self.quality = quality
         self.currency = self.metadata.get("currency", "EUR")
         # Per-feature {"min", "max"} from training (1st-99th percentile).
         # Missing for older artifacts: then only the sign checks below apply.

@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
+import hashlib
 import json
 import logging
 from dotenv import load_dotenv
@@ -58,6 +59,37 @@ logger = logging.getLogger(__name__)
 
 # Global service instance (loaded at startup)
 predictor_service: PricePredictorService = None
+
+
+QUALITY_FIGURES = ("n_rows", "median_abs_pct_error", "mae", "share_within_20_pct")
+
+
+def measured_quality(metrics: dict | None, served_sha256: str) -> dict | None:
+    """Headline figures from metrics.json for the model being served (#22).
+
+    None when there are no metrics, they don't parse, or they were measured on
+    another model, so the page never shows numbers that don't belong to the
+    weights in use. An unreadable file never stops the API from starting.
+    """
+    try:
+        models = metrics["models"]
+        candidate = models["candidate"]
+        if candidate["weights_sha256"] != served_sha256:
+            return None
+        if not set(QUALITY_FIGURES) <= set(candidate["overall"] or {}):
+            return None
+        baseline = models.get("baseline") or {}
+        return {
+            "overall": candidate["overall"],
+            # Left out when the baseline is these same weights: nothing was replaced.
+            "baseline": baseline.get("overall") if baseline.get("weights_sha256") != served_sha256 else None,
+            "n_train_rows": metrics["n_train_rows"],
+            "test_rule": metrics["test_set"]["rule"],
+            "n_test_rows_refused": metrics["test_set"]["n_rows_outside_input_ranges"],
+            "currency": metrics["currency"],
+        }
+    except (KeyError, TypeError, AttributeError):
+        return None
 
 
 @asynccontextmanager
@@ -138,11 +170,21 @@ async def lifespan(app: FastAPI):
         
         logger.info(f"✅ Model loaded: {model.get_feature_count()} features")
 
+        try:
+            with open(artifact_path("metrics.json"), "r", encoding="utf-8") as f:
+                metrics = json.load(f)
+        except (OSError, ValueError):
+            metrics = None
+        quality = measured_quality(metrics, hashlib.sha256(model_path.read_bytes()).hexdigest())
+        if quality is None:
+            logger.warning("metrics.json is missing, unreadable or for another model; /metadata sends no quality")
+
         # Initialize predictor service
         predictor_service = PricePredictorService(
             model=model,
             vectorizer=vectorizer,
             metadata=metadata,
+            quality=quality,
         )
         
         logger.info("✨ API ready to serve predictions!")

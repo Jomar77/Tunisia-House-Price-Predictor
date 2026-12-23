@@ -91,6 +91,10 @@ class MetadataResponse(BaseModel):
         default_factory=dict,
         description="Accepted range per numeric input; /predict returns 422 outside it",
     )
+    quality: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Measured quality of the served model on held-out rows, from metrics.json; null if unknown",
+    )
     
     model_config = {
         "json_schema_extra": {

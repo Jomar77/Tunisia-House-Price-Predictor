@@ -4,8 +4,8 @@ Usage (repo root): python -m ml.train [--data PATH] [--out DIR]
 
 Writes columns.json, model_metadata.json, tunisia_home_prices_model.safetensors
 and metrics.json into --out (default artifacts/). The cleaning steps are the ones
-the notebook used, reordered so the train/test split comes before any step that
-looks at the price (#9). Seeds are fixed, so two runs give byte-identical weights.
+the notebook used, reordered so the train/test split comes before any rule that
+learns from prices (#9); only fixed rules run before it. Seeds are fixed, so two runs give byte-identical weights.
 """
 
 from __future__ import annotations
