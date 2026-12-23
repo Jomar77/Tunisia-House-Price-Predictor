@@ -49,6 +49,8 @@ class PredictionResponse(BaseModel):
     """Response schema for price prediction."""
     
     predicted_price: float = Field(..., description="Predicted price, in `currency`")
+    price_low: Optional[float] = Field(None, description="Lower end of the 90% range, in `currency` (null for models without one)")
+    price_high: Optional[float] = Field(None, description="Upper end of the 90% range, in `currency` (null for models without one)")
     currency: str = Field(..., description="ISO 4217 code of predicted_price")
     location_used: str = Field(..., description="Location the model used ('other' if the input wasn't recognised)")
     location_matched: bool = Field(..., description="True if the input location is one the model knows")
@@ -59,6 +61,8 @@ class PredictionResponse(BaseModel):
             "examples": [
                 {
                     "predicted_price": 250000.0,
+                    "price_low": 115000.0,
+                    "price_high": 473000.0,
                     "currency": "EUR",
                     "location_used": "Hammamet",
                     "location_matched": True,

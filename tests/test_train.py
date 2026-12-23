@@ -99,7 +99,8 @@ def test_committed_artifacts_match_a_fresh_run(run):
             assert fresh_f[key] == pytest.approx(value, rel=1e-6), key
         else:
             assert fresh_f[key] == value, key
-    for key in ["currency", "n_training_rows", "n_features", "input_ranges", "location_summary", "data_sha256"]:
+    for key in ["currency", "n_training_rows", "n_features", "input_ranges", "location_summary", "data_sha256",
+                "target_transform", "price_interval"]:
         assert committed[key] == fresh[key], key
 
 

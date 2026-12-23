@@ -15,7 +15,10 @@ SERVED_SHA = METRICS["models"]["candidate"]["weights_sha256"]
 def test_quality_is_the_candidate_model_on_the_held_out_rows():
     q = measured_quality(METRICS, SERVED_SHA)
     assert q["overall"] == METRICS["models"]["candidate"]["overall"]
-    assert q["baseline"] == METRICS["models"]["baseline"]["overall"]
+    baseline = METRICS["models"]["baseline"]
+    # A retrain that keeps the same weights has nothing it replaced.
+    expected = None if baseline["weights_sha256"] == SERVED_SHA else baseline["overall"]
+    assert q["baseline"] == expected
     assert q["n_train_rows"] == METRICS["n_train_rows"]
     assert q["test_rule"] == METRICS["test_set"]["rule"]
     assert q["currency"] == METRICS["currency"]
