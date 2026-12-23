@@ -107,6 +107,7 @@ async def get_metadata(predictor: PredictorDep) -> MetadataResponse:
         n_features=metadata["n_features"],
         currency=predictor.currency,
         input_ranges=predictor.input_ranges,
+        quality=predictor.quality,
     )
 
 

@@ -5,7 +5,7 @@ Primary adapter (driving) - FastAPI layer.
 import unicodedata
 
 from pydantic import BaseModel, Field, field_validator
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 
 class InputRange(BaseModel):
@@ -86,6 +86,10 @@ class MetadataResponse(BaseModel):
     input_ranges: Dict[str, InputRange] = Field(
         default_factory=dict,
         description="Accepted range per numeric input; /predict returns 422 outside it",
+    )
+    quality: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Measured quality of the served model on held-out rows, from metrics.json; null if unknown",
     )
     
     model_config = {
