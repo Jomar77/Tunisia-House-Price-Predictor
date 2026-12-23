@@ -57,3 +57,9 @@ def test_no_baseline_when_it_is_the_same_model():
 def test_quality_reports_how_many_held_out_rows_the_api_would_refuse():
     q = measured_quality(METRICS, SERVED_SHA)
     assert q["n_test_rows_refused"] == METRICS["test_set"]["n_rows_outside_input_ranges"]
+
+
+def test_no_quality_when_a_figure_is_missing():
+    broken = json.loads(json.dumps(METRICS))
+    del broken["models"]["candidate"]["overall"]["mae"]
+    assert measured_quality(broken, SERVED_SHA) is None

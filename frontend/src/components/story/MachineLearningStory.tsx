@@ -96,8 +96,9 @@ export function MachineLearningStory() {
       <section>
         <h3>4. How Good Is It</h3>
         <p>
-          The test rows are split off before any cleaning rule that learns from prices; only a fixed
-          currency check, dropping rows with no price and removing duplicate listings come first. So no rule learns from the test
+          The test rows are split off before any cleaning rule that learns from prices. Only fixed rules
+          run before the split: a currency check, dropping rows with a missing field or an implausible
+          room count, and removing duplicate listings. So no rule learns from the test
           rows, and none of them is thrown away for having an unusual price. Test rows the API would refuse
           (outside the trained input ranges) aren't scored. The figures below are read from <code>metrics.json</code>, which
           the training script writes, for the exact weights the API is serving.

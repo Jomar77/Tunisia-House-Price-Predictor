@@ -61,6 +61,9 @@ logger = logging.getLogger(__name__)
 predictor_service: PricePredictorService = None
 
 
+QUALITY_FIGURES = ("n_rows", "median_abs_pct_error", "mae", "share_within_20_pct")
+
+
 def measured_quality(metrics: dict | None, served_sha256: str) -> dict | None:
     """Headline figures from metrics.json for the model being served (#22).
 
@@ -71,7 +74,9 @@ def measured_quality(metrics: dict | None, served_sha256: str) -> dict | None:
     try:
         models = metrics["models"]
         candidate = models["candidate"]
-        if candidate["weights_sha256"] != served_sha256 or not candidate["overall"]:
+        if candidate["weights_sha256"] != served_sha256:
+            return None
+        if not set(QUALITY_FIGURES) <= set(candidate["overall"] or {}):
             return None
         baseline = models.get("baseline") or {}
         return {
@@ -172,7 +177,7 @@ async def lifespan(app: FastAPI):
             metrics = None
         quality = measured_quality(metrics, hashlib.sha256(model_path.read_bytes()).hexdigest())
         if quality is None:
-            logger.warning("metrics.json is missing or describes another model; /metadata sends no quality")
+            logger.warning("metrics.json is missing, unreadable or for another model; /metadata sends no quality")
 
         # Initialize predictor service
         predictor_service = PricePredictorService(
