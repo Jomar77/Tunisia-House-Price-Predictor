@@ -71,6 +71,8 @@ export function PredictionForm() {
   const handleChange = (field: keyof PredictionRequest) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
+    // An API message about this field no longer applies once the user edits it.
+    if (mutation.error instanceof APIError && mutation.error.field === field) mutation.reset();
     setFormData((prev) => ({
       ...prev,
       [field]: field === 'location' ? e.target.value : Number(e.target.value),
@@ -93,7 +95,7 @@ export function PredictionForm() {
     fieldError(field) ? `${field}-error` : field === 'location' && locationNote ? 'location-note' : undefined;
   const fieldMessage = (field: keyof PredictionRequest) => {
     const message = fieldError(field);
-    if (message) return <p id={`${field}-error`} className="field-error">{message}</p>;
+    if (message) return <p id={`${field}-error`} className="field-error" role="alert">{message}</p>;
     if (field === 'location' && locationNote) return <p id="location-note" className="field-note">{locationNote}</p>;
     return null;
   };
