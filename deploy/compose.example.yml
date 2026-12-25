@@ -1,0 +1,38 @@
+# Reference stack for the homelab (#18). Copy it into the host's stack folder
+# by hand and adjust the tag and limits there; nothing deploys from this file.
+#
+#   docker build -t tunisia-house-price-predictor:<git-sha> .
+#   docker compose -f compose.yml up -d   (after copying this file to compose.yml)
+#
+# The API needs no secrets and writes nothing to disk, so the root filesystem
+# is read-only. It is reached through the reverse proxy on the external `edge`
+# network, so no port is published on the host.
+name: tunisia
+
+services:
+  api:
+    # Pin the tag you built (a git sha), never :latest, so a restart can't
+    # change what's running.
+    image: tunisia-house-price-predictor:3f2c1a9  # the git sha you built
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # About 65 MB resident after a few predictions under uvicorn on 3.12 (measured in the PR).
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      # Same as the image's HEALTHCHECK, so it follows PORT if you set one.
+      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://localhost:' + os.environ.get('PORT', '8000') + '/api/v1/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    networks: [edge]
+
+networks:
+  edge:
+    external: true

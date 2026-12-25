@@ -172,3 +172,7 @@ This repository is licensed under the MIT License. See the LICENSE file for more
 ## 🤝 Contributing
 
 Contributions are welcome! Please feel free to submit a pull request or create an issue.
+
+## Running on the homelab
+
+`deploy/compose.example.yml` shows how the API runs on the host: a pinned image tag, a read-only root filesystem with a small `/tmp`, all capabilities dropped, memory and CPU limits, the readiness health check, and only the external `edge` network (no published ports). Copy it into the host's stack folder by hand, set the tag to the image you built, then `docker compose up -d`. Nothing in this repo deploys it automatically.
