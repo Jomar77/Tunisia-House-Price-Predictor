@@ -76,12 +76,20 @@ def _flat(d):
 def test_committed_artifacts_match_a_fresh_run(run):
     # The shipped model must be rebuildable: rerun `python -m ml.train` after any change to ml/.
     committed_w, fresh_w = load_file(str(ARTIFACTS / MODEL)), load_file(str(run / MODEL))
-    for name in ["coef", "intercept"]:
-        # Not byte-equal across machines: BLAS and library versions move the last bits. On
-        # Python 3.12 (numpy 2.5, scikit-learn 1.10) GitHub's runners land about 1e-6 relative
-        # from other machines, so this uses the same 1e-6 as the metrics check below. A real
-        # retrain or data change moves the weights by far more.
-        np.testing.assert_allclose(committed_w[name], fresh_w[name], rtol=1e-6, atol=1e-12)
+    # Compare what the weights predict, not the weights themselves. The location columns are
+    # one-hot, so they and the intercept can trade a constant between them with no change to
+    # any prediction; GitHub's runners on Python 3.12 land about 1.2e-8 along that direction.
+    split = train.load_split()
+    x, _ = train.features(split.train, train_columns := json.loads(
+        (ARTIFACTS / "columns.json").read_text(encoding="utf-8"))["data_columns"])
+    x = x.values.astype(float)
+
+    def predict(w):
+        return x @ w["coef"].reshape(-1) + w["intercept"].reshape(-1)[0]
+
+    np.testing.assert_allclose(predict(committed_w), predict(fresh_w), rtol=1e-9, atol=0)
+    np.testing.assert_allclose(committed_w["coef"], fresh_w["coef"], rtol=0, atol=1e-6)
+    assert len(train_columns) == committed_w["coef"].size
     assert json.loads((ARTIFACTS / "columns.json").read_text(encoding="utf-8")) == json.loads(
         (run / "columns.json").read_text(encoding="utf-8")
     )
