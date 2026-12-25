@@ -9,7 +9,9 @@ Tunisia house price predictor: FastAPI serving a linear model from safetensors, 
 - Naming: PascalCase components, camelCase TypeScript functions, snake_case Python.
 
 ## Commands
-- Tests: `pytest` (Windows: `py -3 -m pytest`)
+- Setup (Linux): `python3.12 -m venv .venv && . .venv/bin/activate && pip install --require-hashes -r requirements.txt && pip install -r requirements-dev.txt` (as CI does); `pip install -r requirements-ml.txt` to retrain.
+- Tests: `pytest` (Windows: `py -3.12 -m pytest`)
+- Retrain: `python -m ml.train` rewrites everything in `artifacts/`; `tests/test_train.py` fails if the committed artifacts don't match a fresh run.
 - Runtime-only import check: `python -c "import backend.main"`
 - Frontend: `cd frontend && npm run lint && npm run build`
 - Dev: `npm run dev` (backend + frontend via concurrently)

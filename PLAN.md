@@ -1,30 +1,20 @@
 # PLAN.md
 
-<!-- You write this before each /yolo run. -->
-<!-- Claude works through unchecked [ ] items top to bottom, applies TDD, -->
-<!-- checks them off, and updates STATUS.md as it goes. -->
-<!-- Delete these examples and write your own. Keep tasks small and scoped. -->
+Work for the next `/yolo` run, top to bottom. One commit per item, tests first, tick the item when its acceptance line holds. Each item is an open issue; read it before starting.
 
-## Tasks for tonight
+## Next
 
-- [ ] Example: Fix pagination bug when filters are applied
-  - Tests first: write a failing test showing pagination breaks with an active filter
-  - Then implement the fix
-  - Acceptance: full test suite passes, pagination + filter work together
+- [ ] #15 Add a model gate to CI
+  - Tests first: one deliberately broken fixture artifact per gate (export parity, a non-positive price, a price that falls as area grows, a median error worse than `artifacts/metrics.json`), each failing its gate.
+  - Then add the gate as a CI step that runs against the committed artifacts.
+  - Acceptance: full suite passes, and each broken fixture fails CI.
 
-- [ ] Example: Add OAuth2 login endpoint
-  - Tests first: test the auth flow (login → token issued → token verified)
-  - Then implement OAuth logic with secure httpOnly cookie storage
-  - Acceptance: full test suite passes, integration tests green
+- [ ] #21 Show the estimate as a range with clear out-of-range messages
+  - Needs a frontend test runner first (a new dependency: ask Jom).
+  - Acceptance: the result card shows the range from #45 and a plain message when the inputs are outside the training data.
 
-- [ ] Example: Add email verification to signup
-  - Tests first: test that a verification email is sent and the link verifies the account
-  - Then implement
-  - Acceptance: full test suite passes
+## Waiting on Jom
 
-<!-- Tips for good tasks:
-- One self-contained deliverable per item (a function, an endpoint, a fix)
-- Always include an explicit "Acceptance:" line — this is Claude's done signal
-- 3-5 items is plenty for one overnight session
-- If a task is fuzzy, split it until each piece fits in one sentence
--->
+- #2 Decide currency, model family and whether age stays.
+- #11 TabPFN v2 offline test (needs PyTorch, a new dependency).
+- #14 Publish the model and a model card on Hugging Face (his account).
