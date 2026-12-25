@@ -30,6 +30,10 @@ def _edit_weights(folder: Path, edit) -> None:
     (folder / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
 
 
+def _gates(failures: list[str]) -> set[str]:
+    return {f.split(":")[0] for f in failures}
+
+
 def _area_index(folder: Path) -> int:
     return json.loads((folder / "columns.json").read_text(encoding="utf-8"))["data_columns"].index("area")
 
@@ -40,13 +44,13 @@ def test_committed_artifacts_pass():
 
 def test_export_parity_fails_when_weights_and_columns_disagree(broken):
     _edit_weights(broken, lambda t: t.update(coef=t["coef"][:-1]))
-    assert any(f.startswith("parity") for f in run_gates(broken))
+    assert _gates(run_gates(broken)) == {"parity"}
 
 
 def test_positivity_fails_on_a_price_that_overflows(broken):
     # On the log scale a huge intercept overflows exp to inf, which the API refuses.
     _edit_weights(broken, lambda t: t.update(intercept=np.array([1000.0], dtype=t["intercept"].dtype)))
-    assert any(f.startswith("positive") for f in run_gates(broken))
+    assert _gates(run_gates(broken)) == {"positive"}
 
 
 def test_monotonic_fails_when_price_falls_as_area_grows(broken):
@@ -56,7 +60,7 @@ def test_monotonic_fails_when_price_falls_as_area_grows(broken):
         t["coef"][i] = -abs(t["coef"][i])
 
     _edit_weights(broken, flip)
-    assert any(f.startswith("monotonic") for f in run_gates(broken))
+    assert _gates(run_gates(broken)) == {"monotonic"}
 
 
 def test_error_gate_fails_when_the_new_model_is_worse(broken):
@@ -64,11 +68,49 @@ def test_error_gate_fails_when_the_new_model_is_worse(broken):
     base = metrics["models"]["baseline"]["overall"]["median_abs_pct_error"]
     metrics["models"]["candidate"]["overall"]["median_abs_pct_error"] = base + 0.5
     (broken / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
-    assert any(f.startswith("error") for f in run_gates(broken))
+    assert _gates(run_gates(broken)) == {"error"}
 
 
 def test_error_gate_fails_when_metrics_describe_other_weights(broken):
     metrics = json.loads((broken / "metrics.json").read_text(encoding="utf-8"))
     metrics["models"]["candidate"]["weights_sha256"] = "0" * 64
     (broken / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
-    assert any(f.startswith("error") for f in run_gates(broken))
+    assert _gates(run_gates(broken)) == {"error"}
+
+
+def _base(tmp_path) -> Path:
+    base = tmp_path / "base"
+    shutil.copytree(ARTIFACTS, base)
+    return base
+
+
+def test_base_gate_passes_when_the_model_is_unchanged(tmp_path):
+    assert run_gates(ARTIFACTS, _base(tmp_path)) == []
+
+
+def test_base_gate_fails_when_a_retrain_hides_the_model_it_replaced(broken, tmp_path):
+    # A second `python -m ml.train` makes the baseline the new model itself.
+    base = _base(tmp_path)
+    _edit_weights(broken, lambda t: t.update(intercept=t["intercept"] + 0.01))
+    metrics = json.loads((broken / "metrics.json").read_text(encoding="utf-8"))
+    metrics["models"]["baseline"] = json.loads(json.dumps(metrics["models"]["candidate"]))
+    (broken / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    assert _gates(run_gates(broken, base)) == {"error"}
+
+
+def test_base_gate_fails_when_worse_than_the_base_branch(broken, tmp_path):
+    base = _base(tmp_path)
+    base_metrics = json.loads((base / "metrics.json").read_text(encoding="utf-8"))
+    _edit_weights(broken, lambda t: t.update(intercept=t["intercept"] + 0.01))
+    metrics = json.loads((broken / "metrics.json").read_text(encoding="utf-8"))
+    metrics["models"]["baseline"]["weights_sha256"] = hashlib.sha256((base / WEIGHTS).read_bytes()).hexdigest()
+    # A baseline faked to look worse doesn't help: the base branch's own figure counts.
+    metrics["models"]["baseline"]["overall"]["median_abs_pct_error"] = 99.0
+    metrics["models"]["candidate"]["overall"]["median_abs_pct_error"] = (
+        base_metrics["models"]["candidate"]["overall"]["median_abs_pct_error"] + 0.5
+    )
+    (broken / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+    assert run_gates(broken, base) == [
+        f"error: median error {metrics['models']['candidate']['overall']['median_abs_pct_error']}% is worse than the base branch's "
+        f"{base_metrics['models']['candidate']['overall']['median_abs_pct_error']}%"
+    ]
