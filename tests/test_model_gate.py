@@ -114,3 +114,32 @@ def test_base_gate_fails_when_worse_than_the_base_branch(broken, tmp_path):
         f"error: median error {metrics['models']['candidate']['overall']['median_abs_pct_error']}% is worse than the base branch's "
         f"{base_metrics['models']['candidate']['overall']['median_abs_pct_error']}%"
     ]
+
+
+def _retrained(broken: Path, base: Path, candidate: float, baseline: float) -> None:
+    _edit_weights(broken, lambda t: t.update(intercept=t["intercept"] + 0.01))
+    metrics = json.loads((broken / "metrics.json").read_text(encoding="utf-8"))
+    metrics["models"]["baseline"]["weights_sha256"] = hashlib.sha256((base / WEIGHTS).read_bytes()).hexdigest()
+    metrics["models"]["baseline"]["overall"]["median_abs_pct_error"] = baseline
+    metrics["models"]["candidate"]["overall"]["median_abs_pct_error"] = candidate
+    (broken / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+
+
+def test_base_gate_fails_when_worse_than_the_base_model_on_the_new_test_rows(broken, tmp_path):
+    # New data moves the test rows: beating the base branch's old figure isn't enough
+    # when the base model scores better on the rows this PR scores.
+    base = _base(tmp_path)
+    old = json.loads((base / "metrics.json").read_text(encoding="utf-8"))["models"]["candidate"]["overall"]["median_abs_pct_error"]
+    _retrained(broken, base, candidate=old - 0.1, baseline=old - 1.0)
+    assert _gates(run_gates(broken, base)) == {"error"}
+
+
+def test_fresh_gate_fails_when_the_baseline_figures_are_not_real(broken, tmp_path):
+    base = _base(tmp_path)
+    old = json.loads((base / "metrics.json").read_text(encoding="utf-8"))["models"]["candidate"]["overall"]["median_abs_pct_error"]
+    fresh = tmp_path / "fresh"
+    shutil.copytree(broken, fresh)
+    _retrained(fresh, base, candidate=old - 0.5, baseline=old - 0.2)  # what a real rescoring says
+    _retrained(broken, base, candidate=old - 0.5, baseline=old + 5.0)  # what the PR claims
+    assert _gates(run_gates(broken, base)) == set()
+    assert _gates(run_gates(broken, base, fresh)) == {"error"}
