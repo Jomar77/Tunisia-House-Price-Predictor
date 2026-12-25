@@ -40,6 +40,52 @@ jobs:
       - name: Run tests
         run: pytest
 
+  # ── Model: retrain check and model gate (needs the ML packages) ────────────
+  model:
+    name: Model gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ml.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          pip install --require-hashes -r requirements.txt
+          pip install -r requirements-ml.txt -r requirements-dev.txt
+
+      # With the ML packages, tests/test_train.py runs: scikit-learn export
+      # parity, and metrics.json and the weights must match a fresh retrain.
+      - name: Retrain and compare with the committed artifacts
+        run: pytest tests/test_train.py tests/test_train_leakage.py
+
+      - name: Base branch's model
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          mkdir -p "$RUNNER_TEMP/base"
+          for f in metrics.json tunisia_home_prices_model.safetensors columns.json model_metadata.json; do
+            git show "FETCH_HEAD:artifacts/$f" > "$RUNNER_TEMP/base/$f"
+          done
+          # Score the base model on this PR's test rows, to check metrics.json's baseline.
+          python -m ml.train --baseline "$RUNNER_TEMP/base" --out "$RUNNER_TEMP/fresh"
+
+      - name: Model gate (parity, positive prices, monotonic in area, no worse than the base branch)
+        env:
+          GATE_DIRS: ${{ github.event_name == 'pull_request' && format('{0}/base {0}/fresh', runner.temp) || '' }}
+        run: python -m ml.gate artifacts $GATE_DIRS
+
   # ── Frontend: lint + build check ──────────────────────────────────────────
   frontend:
     name: Frontend lint & build
@@ -75,7 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    needs: [backend, frontend]
+    needs: [backend, frontend, model]
     steps:
       - uses: actions/checkout@v4
 

@@ -13,6 +13,7 @@ Tunisia house price predictor: FastAPI serving a linear model from safetensors, 
 - Tests: `pytest` (Windows: `py -3.12 -m pytest`)
 - Retrain: `python -m ml.train` rewrites everything in `artifacts/`; `tests/test_train.py` fails if the committed artifacts don't match a fresh run.
 - Runtime-only import check: `python -c "import backend.main"`
+- Model gate: `python -m ml.gate` (CI's model job runs it with the base branch's model; fails if the artifacts break or the model gets worse)
 - Frontend: `cd frontend && npm run lint && npm run build`
 - Dev: `npm run dev` (backend + frontend via concurrently)
 
