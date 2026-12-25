@@ -41,7 +41,7 @@ export function DeploymentStory() {
 
       <section>
         <h3>3. Configuration</h3>
-        <p>The API needs no secrets. Two optional environment variables:</p>
+        <p>The API needs no secrets. Three optional environment variables:</p>
         <div className="code-block">
           <code>
             # Where the model files are (default: the artifacts folder in the image)
@@ -52,6 +52,11 @@ export function DeploymentStory() {
             # Origins allowed to call the API directly (default: any)
             <br />
             CORS_ALLOW_ORIGINS=https://example.com
+            <br />
+            <br />
+            # Port uvicorn listens on (default: 8000)
+            <br />
+            PORT=8000
           </code>
         </div>
       </section>
@@ -59,7 +64,7 @@ export function DeploymentStory() {
       <section>
         <h3>4. CI</h3>
         <p>
-          GitHub Actions runs on every pull request: the backend tests, a check
+          GitHub Actions runs on every pull request into main: the backend tests, a check
           that the API imports with only its runtime packages installed, the
           frontend lint and build, and a Docker build that starts the image and
           waits for it to report healthy. Deploys are done by hand.
