@@ -6,96 +6,68 @@ export function DeploymentStory() {
       <section>
         <h3>1. Containerization</h3>
         <p>
-          The application runs in a single Docker container combining frontend
-          and backend:
+          The API runs in one small Docker image. It holds the FastAPI app and
+          the model files, and nothing else: the frontend is built and hosted
+          separately.
         </p>
         <div className="code-block">
           <code>
-            # Multi-stage build
+            FROM python:3.12-slim (pinned by digest)
             <br />
-            FROM node:20 AS frontend-build
+            pip install --require-hashes -r requirements.txt
             <br />
-            # Build React app
+            COPY backend/ artifacts/
             <br />
-            <br />
-            FROM python:3.11-slim
-            <br />
-            # Copy built frontend
-            <br />
-            # Install FastAPI + dependencies
-            <br /># Serve static files + API
+            HEALTHCHECK: GET /api/v1/health
           </code>
         </div>
         <p>
-          This approach reduces complexity and cost while maintaining clean
-          separation of concerns.
+          The health check uses the readiness route, which answers only once the
+          model has loaded, so Docker marks the container healthy only when it
+          can price a house.
         </p>
       </section>
 
       <section>
-        <h3>2. Cloud Platform: Railway</h3>
+        <h3>2. Hosting</h3>
         <p>
-          Railway is the deployment target for this project, providing a
-          streamlined container workflow with managed HTTPS and practical
-          operational defaults for full-stack services. The same Docker image
-          serves both the React static bundle and FastAPI API, and Railway
-          handles scaling behavior while the application keeps startup latency
-          low by loading model artifacts during app lifespan.
+          The container runs on a homelab server, reachable at
+          tunisian-api.jncrd.dev. The React frontend is hosted on Vercel, which
+          forwards every <code>/api/v1</code> request to that API. The browser
+          only ever talks to the frontend's own address, so the API needs no
+          CORS rules for it.
         </p>
       </section>
 
       <section>
-        <h3>3. Environment Configuration</h3>
-        <p>Secrets and config managed via environment variables:</p>
+        <h3>3. Configuration</h3>
+        <p>The API needs no secrets. Three optional environment variables:</p>
         <div className="code-block">
           <code>
-            # Database connection
-            <br />
-            DATABASE_URL=postgresql://...
-            <br />
-            <br />
-            # CORS origins
-            <br />
-            ALLOWED_ORIGINS=https://yourdomain.com
-            <br />
-            <br />
-            # Model artifacts path
+            # Where the model files are (default: the artifacts folder in the image)
             <br />
             ARTIFACTS_PATH=/app/artifacts
+            <br />
+            <br />
+            # Origins allowed to call the API directly (default: any)
+            <br />
+            CORS_ALLOW_ORIGINS=https://example.com
+            <br />
+            <br />
+            # Port uvicorn listens on (default: 8000)
+            <br />
+            PORT=8000
           </code>
         </div>
       </section>
 
       <section>
-        <h3>4. Database: Railway</h3>
+        <h3>4. CI</h3>
         <p>
-          Neon Postgres remains the persistence layer for prediction logging and
-          feedback, with pooled connections, async access patterns, and
-          background tasks used so writes do not block inference responses. This
-          keeps latency predictable in Railway deployments while preserving the
-          project's stateless HTTP layer and durable storage boundary.
-        </p>
-      </section>
-
-      <section>
-        <h3>5. CI/CD Pipeline</h3>
-        <p>
-          The CI/CD flow runs from GitHub Actions by executing tests and lint
-          checks, building the Docker image, publishing the artifact, and
-          promoting the new Railway deployment with minimal service disruption.
-          This keeps frontend and backend versions aligned in one release unit
-          and reduces integration drift.
-        </p>
-      </section>
-
-      <section>
-        <h3>6. Monitoring & Observability</h3>
-        <p>
-          Production monitoring combines platform-level Railway metrics with
-          structured application logging so request latency, error trends, and
-          prediction events can be correlated quickly during incident response.
-          Database query behavior is also tracked to catch regressions before
-          they impact user-facing prediction performance.
+          GitHub Actions runs on every pull request into main: the backend tests, a check
+          that the API imports with only its runtime packages installed, the
+          frontend lint and build, and a Docker build that starts the image and
+          waits for it to report healthy. Deploys are done by hand.
         </p>
       </section>
     </div>

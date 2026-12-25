@@ -163,7 +163,7 @@ Production builds ignore `VITE_API_URL` and call `/api/v1` on their own origin, 
 
 ## 🎯 Future Enhancements
 
-Planned next steps include adding PostgreSQL-backed prediction logging and a dedicated feedback endpoint, finishing Docker-first deployment automation for Railway, extending the retraining pipeline, and evaluating additional models such as Random Forest and XGBoost while preserving the existing inference contract.
+Planned next steps include adding PostgreSQL-backed prediction logging and a dedicated feedback endpoint, extending the retraining pipeline, and evaluating additional models such as Random Forest and XGBoost while preserving the existing inference contract.
 
 ## 📄 License
 

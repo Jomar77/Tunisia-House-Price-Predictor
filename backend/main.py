@@ -242,7 +242,7 @@ app.include_router(routes.router)
 # Platform liveness endpoint (does not depend on model readiness)
 @app.get("/health", tags=["health"])
 async def liveness_check() -> dict:
-    """Basic liveness probe for container platforms (Railway, etc.)."""
+    """Liveness probe: answers before the model loads. Docker's HEALTHCHECK uses readiness."""
     return {
         "status": "ok",
         "service": "tunisia-house-price-predictor"
