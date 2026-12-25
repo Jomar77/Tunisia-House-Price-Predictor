@@ -14,6 +14,8 @@ COMPOSE = ROOT / "deploy" / "compose.example.yml"
 def service():
     if not shutil.which("docker"):
         pytest.skip("docker CLI not installed")
+    if subprocess.run(["docker", "compose", "version"], capture_output=True).returncode:
+        pytest.skip("docker compose plugin not installed")
     out = subprocess.run(
         ["docker", "compose", "-f", str(COMPOSE), "config", "--format", "json"],
         cwd=ROOT, capture_output=True, text=True, check=True,
@@ -38,8 +40,10 @@ def test_hardened(service):
     assert service["mem_limit"] and service["cpus"]
 
 
-def test_health_check_uses_readiness(service):
-    assert "/api/v1/health" in " ".join(service["healthcheck"]["test"])
+def test_health_check_uses_readiness_and_follows_port(service):
+    command = " ".join(service["healthcheck"]["test"])
+    assert "/api/v1/health" in command
+    assert "PORT" in command
 
 
 def test_only_on_the_external_edge_network_with_no_published_ports(service):
