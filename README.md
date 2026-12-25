@@ -15,7 +15,7 @@ This project follows a **Hexagonal Architecture** (Ports & Adapters) pattern:
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.12
 - Node.js 18+
 - npm
 

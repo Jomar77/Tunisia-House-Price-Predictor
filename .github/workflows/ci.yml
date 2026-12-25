@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: |
             requirements.txt
@@ -86,6 +86,21 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: tunisia-house-price-predictor:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Start the image and wait for healthy
+        run: |
+          docker run -d --name api tunisia-house-price-predictor:ci
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' api)
+            echo "health: $status"
+            [ "$status" = healthy ] && exit 0
+            [ "$status" = unhealthy ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || break
+            sleep 5
+          done
+          docker logs api
+          exit 1
