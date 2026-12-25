@@ -383,5 +383,27 @@
         "coverage": 0.75
       }
     }
-  }
+  },
+  "references": [
+    {
+      "name": "tabpfn_v2",
+      "description": "TabPFN v2 regressor (Prior Labs License, Apache 2.0 plus attribution), offline only, on log price with the same one-hot features and rows. Not served: it needs PyTorch. All 1066 training rows, with ignore_pretraining_limits (v2's CPU default is 1,000).",
+      "overall": {
+        "n_rows": 511,
+        "median_abs_pct_error": 23.3249,
+        "mae": 68631.19,
+        "share_within_20_pct": 0.4618
+      },
+      "seconds": {
+        "fit": 0.99,
+        "per_row_in_one_batch": 0.042,
+        "per_single_prediction": 13.274
+      },
+      "package_versions": {
+        "tabpfn": "10.5.0",
+        "torch": "2.16.0"
+      },
+      "device": "cpu"
+    }
+  ]
 }
