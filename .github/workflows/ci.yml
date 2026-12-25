@@ -40,6 +40,9 @@ jobs:
       - name: Run tests
         run: pytest
 
+      - name: Model gate (parity, positive prices, monotonic in area, no worse than baseline)
+        run: python -m ml.gate
+
   # ── Frontend: lint + build check ──────────────────────────────────────────
   frontend:
     name: Frontend lint & build

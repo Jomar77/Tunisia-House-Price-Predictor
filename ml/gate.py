@@ -1,0 +1,104 @@
+"""Model gate (#15): refuse artifacts that are broken or worse than the model they replace.
+
+Runs with the API's runtime packages only, so CI's backend job can run it:
+
+    python -m ml.gate            # checks artifacts/
+    python -m ml.gate some/dir
+
+Exits 1 and prints one line per failure. The scikit-learn parity and the
+retrain reproducibility live in tests/test_train.py, which needs the ML packages.
+"""
+from __future__ import annotations
+
+import hashlib
+import itertools
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from safetensors.numpy import load_file
+
+from backend.adapters.inference.safetensors_model import SafetensorsLinearModel
+from backend.domain.vectorizer import FeatureVectorizer
+
+WEIGHTS = "tunisia_home_prices_model.safetensors"
+AREA_STEPS = 12
+
+
+def _read(folder: Path, name: str) -> dict:
+    return json.loads((folder / name).read_text(encoding="utf-8"))
+
+
+def run_gates(folder: Path) -> list[str]:
+    folder = Path(folder)
+    columns = _read(folder, "columns.json")
+    metadata = _read(folder, "model_metadata.json")
+    metrics = _read(folder, "metrics.json")
+    features, numeric = columns["data_columns"], columns["numeric_features"]
+    tensors = load_file(str(folder / WEIGHTS))
+    coef = np.asarray(tensors.get("coef", [])).reshape(-1)
+    intercept = np.asarray(tensors.get("intercept", [])).reshape(-1)
+
+    # Parity: the API's loader and vectorizer give the same number as the raw file.
+    if coef.size != len(features) or intercept.size != 1 or not np.isfinite(coef).all() or not np.isfinite(intercept).all():
+        return [f"parity: weights have {coef.size} coefficients and {intercept.size} intercepts for {len(features)} columns, or hold NaN/inf"]
+    failures: list[str] = []
+    model = SafetensorsLinearModel(target_transform=metadata.get("target_transform"))
+    model.load(folder / WEIGHTS)
+    vectorizer = FeatureVectorizer(features, numeric)
+    locations = vectorizer.get_supported_locations()
+    ranges = metadata["input_ranges"]
+    lo = {k: ranges[k]["min"] for k in ("area", "rooms", "bathrooms", "age")}
+    hi = {k: ranges[k]["max"] for k in ("area", "rooms", "bathrooms", "age")}
+
+    def price(location: str, **v: float) -> float:
+        return model.predict(vectorizer.vectorize(location=location, **v))
+
+    raw = float(np.dot(vectorizer.vectorize(location=locations[0], **lo), coef) + intercept[0])
+    with np.errstate(over="ignore"):
+        expected = float(np.exp(raw)) if metadata.get("target_transform") == "log" else raw
+    got = price(locations[0], **lo)
+    if not (got == expected or math.isclose(got, expected, rel_tol=1e-6)):
+        failures.append("parity: the API's prediction differs from the raw weights")
+
+    # Positive: every corner of the accepted inputs, in every location, gives a finite price above zero.
+    for location in locations:
+        for corner in itertools.product(*((lo[k], hi[k]) for k in lo)):
+            p = price(location, **dict(zip(lo, corner)))
+            if not (math.isfinite(p) and p > 0):
+                failures.append(f"positive: {location} {dict(zip(lo, corner))} gives {p}")
+                break
+
+    # Monotonic: with the rest at their minimum, price never falls as area grows.
+    areas = np.linspace(lo["area"], hi["area"], AREA_STEPS)
+    for location in locations:
+        prices = [price(location, **{**lo, "area": float(a)}) for a in areas]
+        if any(b < a for a, b in zip(prices, prices[1:])):
+            failures.append(f"monotonic: price falls as area grows in {location}")
+
+    # Error: metrics.json describes these weights, and they are no worse than the baseline.
+    models = metrics["models"]
+    sha = hashlib.sha256((folder / WEIGHTS).read_bytes()).hexdigest()
+    if models["candidate"]["weights_sha256"] != sha:
+        failures.append("error: metrics.json scores other weights; rerun python -m ml.train")
+    else:
+        new = models["candidate"]["overall"]["median_abs_pct_error"]
+        old = models["baseline"]["overall"]["median_abs_pct_error"]
+        if new > old:
+            failures.append(f"error: median error {new}% is worse than the baseline's {old}%")
+    return failures
+
+
+def main(argv: list[str]) -> int:
+    folder = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parents[1] / "artifacts"
+    failures = run_gates(folder)
+    for line in failures:
+        print(line)
+    print("model gate:", "FAIL" if failures else "pass")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
