@@ -90,3 +90,15 @@ test('no cold-start messages: the homelab API does not sleep', async () => {
   expect(document.body.textContent).not.toMatch(/cold start|warming up/i);
   await screen.findByLabelText('Location');
 });
+
+test("FastAPI's validation list also lands on its field, announced, and clears when the field changes", async () => {
+  mockApi({ status: 422, body: { detail: [{ loc: ['body', 'rooms'], msg: 'Input should be a valid number', type: 'float_parsing' }] } });
+  await submit();
+  const rooms = screen.getByLabelText('Rooms');
+  await waitFor(() => expect(rooms.getAttribute('aria-invalid')).toBe('true'));
+  const message = document.getElementById(rooms.getAttribute('aria-describedby')!);
+  expect(message?.textContent).toBe('Input should be a valid number');
+  expect(message?.getAttribute('role')).toBe('alert');
+  fireEvent.change(rooms, { target: { value: '4' } });
+  expect(rooms.getAttribute('aria-invalid')).toBeNull();
+});
