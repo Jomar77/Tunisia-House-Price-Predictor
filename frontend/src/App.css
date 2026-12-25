@@ -317,28 +317,19 @@ button[type='submit']:disabled {
   gap: 0.75rem;
 }
 
-.loading-message {
+.field-error,
+.field-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.95rem;
+}
+
+.field-error {
+  color: var(--error-color);
   font-weight: 600;
 }
 
-.loading-tip {
-  font-size: 0.95rem;
-  opacity: 0.85;
-}
-
-.loading-fade-in {
-  animation: loadingFadeIn 280ms ease-in;
-}
-
-@keyframes loadingFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.field-note {
+  color: var(--text-color);
 }
 
 .error {
@@ -368,6 +359,11 @@ button[type='submit']:disabled {
   font-size: 2.5rem;
   font-weight: 700;
   color: var(--success-color);
+  margin-bottom: 0.5rem;
+}
+
+.price-range {
+  font-size: 1.1rem;
   margin-bottom: 1.5rem;
 }
 

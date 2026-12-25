@@ -1,10 +1,11 @@
 /**
  * Main prediction form component.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { usePrediction } from '../../hooks/usePrediction';
 import { useMetadata } from '../../hooks/useMetadata';
+import { APIError } from '../../api/client';
 import type { InputRange, NumericField, PredictionRequest } from '../../api/client';
 
 // Used only until /metadata answers, or if the API is older than #4 and sends no ranges.
@@ -14,35 +15,6 @@ const FALLBACK_RANGES: Record<NumericField, InputRange> = {
   bathrooms: { min: 1, max: 20 },
   age: { min: 0, max: 100 },
 };
-
-function ColdStartLoading(props: { messages: string[] }) {
-  const [loadingTick, setLoadingTick] = useState(0);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      setLoadingTick((tick) => tick + 1);
-    }, 2000);
-
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const message = props.messages[loadingTick % props.messages.length];
-  const seconds = loadingTick * 2;
-
-  return (
-    <div className="loading-panel" aria-live="polite" aria-busy="true">
-      <div key={loadingTick} className="loading-message loading-fade-in">
-        {message}
-      </div>
-
-      {seconds >= 30 && (
-        <div className="loading-tip loading-fade-in">
-          Tip: If this takes more than 30 seconds, try reloading the page.
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function PredictionForm() {
   const { data: metadata, isLoading: metadataLoading } = useMetadata();
@@ -62,17 +34,6 @@ export function PredictionForm() {
     location: '',
   });
   const [validationError, setValidationError] = useState<string | null>(null);
-
-  const loadingMessages = useMemo(
-    () => [
-      'Warming up the Tunisia backend (cold start)…',
-      'Fetching Tunisia model metadata…',
-      'First request can take a few seconds…',
-      'Almost there…',
-    ],
-    []
-  );
-
 
   const validateForm = (data: PredictionRequest): string | null => {
     if (data.area < validationRanges.area.min || data.area > validationRanges.area.max) {
@@ -110,6 +71,8 @@ export function PredictionForm() {
   const handleChange = (field: keyof PredictionRequest) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
+    // An API message about this field no longer applies once the user edits it.
+    if (mutation.error instanceof APIError && mutation.error.field === field) mutation.reset();
     setFormData((prev) => ({
       ...prev,
       [field]: field === 'location' ? e.target.value : Number(e.target.value),
@@ -117,8 +80,27 @@ export function PredictionForm() {
   };
 
   if (metadataLoading) {
-    return <ColdStartLoading messages={loadingMessages} />;
+    return <div className="loading-panel" aria-busy="true">Loading…</div>;
   }
+
+  // An API message about one input shows next to that input (#21).
+  const apiError = mutation.error instanceof APIError ? mutation.error : null;
+  const fieldError = (field: keyof PredictionRequest) =>
+    apiError?.field === field ? apiError.message : null;
+  const locationNote =
+    mutation.isSuccess && !mutation.data.location_matched
+      ? "The model doesn't know this area, so the estimate uses no specific location."
+      : null;
+  const describedBy = (field: keyof PredictionRequest) =>
+    fieldError(field) ? `${field}-error` : field === 'location' && locationNote ? 'location-note' : undefined;
+  const fieldMessage = (field: keyof PredictionRequest) => {
+    const message = fieldError(field);
+    if (message) return <p id={`${field}-error`} className="field-error" role="alert">{message}</p>;
+    if (field === 'location' && locationNote) return <p id="location-note" className="field-note">{locationNote}</p>;
+    return null;
+  };
+  const money = (value: number) =>
+    value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
   return (
     <div className="prediction-form">
@@ -136,7 +118,10 @@ export function PredictionForm() {
             value={formData.area}
             onChange={handleChange('area')}
             required
+            aria-invalid={fieldError('area') ? true : undefined}
+            aria-describedby={describedBy('area')}
           />
+          {fieldMessage('area')}
         </div>
 
         <div className="form-group">
@@ -150,7 +135,10 @@ export function PredictionForm() {
             value={formData.rooms}
             onChange={handleChange('rooms')}
             required
+            aria-invalid={fieldError('rooms') ? true : undefined}
+            aria-describedby={describedBy('rooms')}
           />
+          {fieldMessage('rooms')}
         </div>
 
         <div className="form-group">
@@ -164,7 +152,10 @@ export function PredictionForm() {
             value={formData.bathrooms}
             onChange={handleChange('bathrooms')}
             required
+            aria-invalid={fieldError('bathrooms') ? true : undefined}
+            aria-describedby={describedBy('bathrooms')}
           />
+          {fieldMessage('bathrooms')}
         </div>
 
         <div className="form-group">
@@ -178,7 +169,10 @@ export function PredictionForm() {
             value={formData.age}
             onChange={handleChange('age')}
             required
+            aria-invalid={fieldError('age') ? true : undefined}
+            aria-describedby={describedBy('age')}
           />
+          {fieldMessage('age')}
         </div>
 
         <div className="form-group">
@@ -188,6 +182,8 @@ export function PredictionForm() {
             value={formData.location}
             onChange={handleChange('location')}
             required
+            aria-invalid={fieldError('location') ? true : undefined}
+            aria-describedby={describedBy('location')}
           >
             <option value="">Select a location...</option>
             {metadata?.supported_locations?.map((loc) => (
@@ -197,6 +193,7 @@ export function PredictionForm() {
             ))}
             <option value="other">Other area</option>
           </select>
+          {fieldMessage('location')}
         </div>
 
         {validationError && (
@@ -209,26 +206,26 @@ export function PredictionForm() {
           {mutation.isPending ? 'Predicting...' : 'Predict Price'}
         </button>
 
-        {mutation.isPending && (
-          <ColdStartLoading messages={loadingMessages} />
-        )}
       </form>
 
-      {mutation.isError && (
+      {mutation.isError && !apiError?.field && (
         <div className="error">
           <strong>Error:</strong> {mutation.error.message}
         </div>
       )}
 
       {mutation.isSuccess && mutation.data && (
-        <div className="result">
-          <h2>Predicted Price</h2>
+        <section className="result" aria-labelledby="result-heading">
+          <h2 id="result-heading">Estimated price</h2>
           <p className="price">
-            {mutation.data.currency} {mutation.data.predicted_price.toLocaleString(undefined, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {mutation.data.currency} {money(mutation.data.predicted_price)}
           </p>
+          {mutation.data.price_low != null && mutation.data.price_high != null && (
+            <p className="price-range">
+              90% range: {mutation.data.currency} {money(mutation.data.price_low)} to{' '}
+              {mutation.data.currency} {money(mutation.data.price_high)}
+            </p>
+          )}
           <div className="inputs-summary">
             <h3>Input Summary</h3>
             <ul>
@@ -243,7 +240,7 @@ export function PredictionForm() {
               </li>
             </ul>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );
