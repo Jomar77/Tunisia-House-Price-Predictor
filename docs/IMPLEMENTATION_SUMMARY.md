@@ -139,7 +139,7 @@ Both frontend and backend are **RUNNING AND VERIFIED**:
 
 ## 📋 Next Steps (Optional Future Enhancements)
 
-Optional next steps include adding PostgreSQL-backed prediction logging, implementing user feedback collection, formalizing Docker packaging, deploying the unified service to Railway, expanding automated tests with pytest and vitest, and hardening the CI/CD workflow for repeatable releases.
+Optional next steps include adding PostgreSQL-backed prediction logging, implementing user feedback collection, formalizing Docker packaging, expanding automated tests with pytest and vitest, and hardening the CI/CD workflow for repeatable releases.
 
 ## 📁 Files Changed/Created
 

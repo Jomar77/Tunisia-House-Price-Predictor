@@ -67,9 +67,9 @@ jobs:
       - name: Build
         run: npm run build
 
-  # ── Docker: validate the backend-only Railway image builds successfully ──────
+  # ── Docker: build the API image, start it and wait for its health check ─────
   # The frontend is deployed to Vercel directly from the frontend/ directory;
-  # this job only validates the Python/FastAPI Railway image.
+  # this job only covers the Python/FastAPI image the homelab runs.
   docker:
     name: Docker build
     runs-on: ubuntu-latest
