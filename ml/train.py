@@ -429,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     # Offline reference rows (TabPFN, #11) are measured by hand on the same test rows;
     # keep them while the test set is the same one, drop them when it moved.
-    references = _baseline_references(args.baseline, test_set)
+    references = _baseline_references(args.baseline, test_set, n_train)
     if references:
         metrics["references"] = references
     _write_json(args.out / "metrics.json", metrics)
@@ -437,12 +437,14 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _baseline_references(baseline: Path, test_set: dict) -> list[dict]:
+def _baseline_references(baseline: Path, test_set: dict, n_train: int) -> list[dict]:
+    """The baseline's reference rows, if they were scored with the same training and test rows."""
     try:
         old = json.loads((baseline / "metrics.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    return old.get("references", []) if old.get("test_set") == test_set else []
+    same = old.get("test_set") == test_set and old.get("n_train_rows") == n_train
+    return old.get("references", []) if same else []
 
 
 def _write_json(path: Path, payload: dict) -> None:
