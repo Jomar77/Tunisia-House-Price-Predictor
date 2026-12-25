@@ -20,6 +20,9 @@ export interface PredictionRequest {
 
 export interface PredictionResponse {
   predicted_price: number;
+  /** The 90% range (#13); null for a model without one. */
+  price_low: number | null;
+  price_high: number | null;
   currency: string;
   location_used: string;
   location_matched: boolean;
@@ -67,6 +70,36 @@ export interface InputRange {
   max: number;
 }
 
+/** An error the API answered with. field is set when the message is about one input. */
+export class APIError extends Error {
+  readonly status: number;
+  readonly field: NumericField | 'location' | null;
+
+  constructor(status: number, message: string, field: APIError['field']) {
+    super(message);
+    this.status = status;
+    this.field = field;
+  }
+}
+
+const FIELDS = ['area', 'rooms', 'bathrooms', 'age', 'location'] as const;
+
+// FastAPI sends detail as a string from our own checks ("area must be between ...")
+// or as a list of {loc, msg} from request validation.
+function toAPIError(status: number, detail: unknown, statusText: string): APIError {
+  if (Array.isArray(detail) && detail.length > 0) {
+    const first = detail[0] as { loc?: unknown[]; msg?: string };
+    const loc = first.loc?.[first.loc.length - 1];
+    const field = FIELDS.find((f) => f === loc) ?? null;
+    return new APIError(status, first.msg ?? `HTTP ${status}`, field);
+  }
+  if (typeof detail === 'string' && detail) {
+    const field = FIELDS.find((f) => detail.startsWith(`${f} `)) ?? null;
+    return new APIError(status, detail, field);
+  }
+  return new APIError(status, `HTTP ${status}: ${statusText}`, null);
+}
+
 class APIClient {
   private baseURL: string;
 
@@ -76,8 +109,8 @@ class APIClient {
 
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
-      throw new Error(error.detail || `HTTP ${response.status}: ${response.statusText}`);
+      const body = await response.json().catch(() => ({}));
+      throw toAPIError(response.status, body?.detail, response.statusText);
     }
     return response.json();
   }

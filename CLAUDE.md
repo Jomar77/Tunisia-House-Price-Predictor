@@ -12,7 +12,7 @@ Tunisia house price predictor: FastAPI serving a linear model from safetensors, 
 - Tests: `pytest` (Windows: `py -3 -m pytest`)
 - Runtime-only import check: `python -c "import backend.main"`
 - Model gate: `python -m ml.gate` (CI's model job runs it with the base branch's model; fails if the artifacts break or the model gets worse)
-- Frontend: `cd frontend && npm run lint && npm run build`
+- Frontend: `cd frontend && npm run lint && npm test && npm run build` (component tests: vitest + Testing Library in jsdom)
 - Dev: `npm run dev` (backend + frontend via concurrently)
 
 ## Things Claude gets wrong here
