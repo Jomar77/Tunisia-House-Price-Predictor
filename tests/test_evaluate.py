@@ -62,7 +62,10 @@ def _check_summary(s):
 
 def test_committed_metrics_match_the_schema():
     m = json.loads((ROOT / "artifacts" / "metrics.json").read_text(encoding="utf-8"))
-    assert set(m) == {"note", "currency", "n_train_rows", "test_set", "models", "experiments", "interval"}
+    assert set(m) - {"references"} == {"note", "currency", "n_train_rows", "test_set", "models", "experiments", "interval"}
+    for ref in m.get("references", []):  # offline-only scores, like TabPFN (#11)
+        assert {"name", "description", "overall"} <= set(ref)
+        assert ref["overall"]["n_rows"] == m["test_set"]["n_rows"], ref["name"]
     assert m["currency"] == "EUR"
     assert set(m["test_set"]) == {"n_rows", "n_rows_outside_input_ranges", "rule"}
     assert set(m["models"]) == {"baseline", "candidate"}

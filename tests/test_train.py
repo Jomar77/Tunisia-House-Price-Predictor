@@ -168,3 +168,25 @@ def test_baseline_is_priced_like_the_api_when_its_locations_differ(tmp_path):
                          "location": ["A", "B"]})
     pred = train.predict_with(tmp_path / MODEL, tmp_path / "columns.json", rows)
     np.testing.assert_allclose(pred, [50 + 100 + 5, 70 + 1000 + 5])
+
+
+def test_reference_rows_carry_over_when_the_test_set_is_the_same(tmp_path):
+    # #11: offline reference scores (TabPFN) are added by hand to metrics.json; a retrain
+    # keeps them while they were measured on the same test rows, and drops them otherwise.
+    import shutil
+
+    reference = {"name": "tabpfn_v2", "description": "offline", "overall": {"n_rows": 1}}
+    for case, expected in [("same", [reference]), ("other test rows", None), ("other training rows", None)]:
+        base = tmp_path / f"base-{case.replace(' ', '-')}"
+        shutil.copytree(ARTIFACTS, base)
+        metrics = json.loads((base / "metrics.json").read_text(encoding="utf-8"))
+        metrics["references"] = [reference]
+        if case == "other test rows":
+            metrics["test_set"]["rule"] = "some other split"
+        if case == "other training rows":
+            metrics["n_train_rows"] += 1
+        (base / "metrics.json").write_text(json.dumps(metrics), encoding="utf-8")
+        out = tmp_path / f"out-{case.replace(' ', '-')}"
+        assert train.main(["--baseline", str(base), "--out", str(out)]) == 0
+        fresh = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+        assert fresh.get("references") == expected, case

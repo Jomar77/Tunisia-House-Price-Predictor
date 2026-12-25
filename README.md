@@ -119,6 +119,8 @@ pip install -r requirements-ml.txt
 python -m ml.train   # writes columns.json, model_metadata.json, metrics.json and the weights into artifacts/
 ```
 
+`artifacts/metrics.json` also keeps a `references` list of offline-only scores on the same test rows, which a retrain carries over while the test set stays the same. TabPFN v2 is one: `pip install -r ml/requirements-tabpfn.txt` (brings PyTorch, laptop only) and `python -m ml.tabpfn_reference`. It isn't served.
+
 Seeds are fixed, so two runs give byte-identical weights. `tests/test_train.py` checks that the committed artifacts match a fresh run, so rerun the script after any change under `ml/`. The notebook is for exploration only.
 
 ## 🔐 Security & Best Practices

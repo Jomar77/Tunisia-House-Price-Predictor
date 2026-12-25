@@ -402,17 +402,18 @@ def main(argv: list[str] | None = None) -> int:
     })
 
     candidate_pred = predict_with(args.out / MODEL_FILE, args.out / "columns.json", scored)
-    _write_json(args.out / "metrics.json", {
+    test_set = {
+        "n_rows": int(keep.sum()),
+        "n_rows_outside_input_ranges": int((~keep).sum()),
+        "rule": f"{TEST_SIZE:.0%} split with random_state {RANDOM_STATE}, after deduplication",
+    }
+    metrics = {
         "note": "Both models scored on the same held-out rows: split before any price-based filter (#9), "
                 "never filtered on price, only rows the API would accept (#4). "
                 "Ship a new model only if its median error beats the baseline (#12).",
         "currency": CURRENCY,
         "n_train_rows": n_train,
-        "test_set": {
-            "n_rows": int(keep.sum()),
-            "n_rows_outside_input_ranges": int((~keep).sum()),
-            "rule": f"{TEST_SIZE:.0%} split with random_state {RANDOM_STATE}, after deduplication",
-        },
+        "test_set": test_set,
         "experiments": experiments(split, keep),
         "models": {
             "baseline": model_report(
@@ -425,9 +426,25 @@ def main(argv: list[str] | None = None) -> int:
             ),
         },
         "interval": interval_report(scored, candidate_pred, interval, top_locations),
-    })
+    }
+    # Offline reference rows (TabPFN, #11) are measured by hand on the same test rows;
+    # keep them while the test set is the same one, drop them when it moved.
+    references = _baseline_references(args.baseline, test_set, n_train)
+    if references:
+        metrics["references"] = references
+    _write_json(args.out / "metrics.json", metrics)
     print(f"Wrote {MODEL_FILE}, columns.json, model_metadata.json and metrics.json to {args.out}")
     return 0
+
+
+def _baseline_references(baseline: Path, test_set: dict, n_train: int) -> list[dict]:
+    """The baseline's reference rows, if they were scored with the same training and test rows."""
+    try:
+        old = json.loads((baseline / "metrics.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    same = old.get("test_set") == test_set and old.get("n_train_rows") == n_train
+    return old.get("references", []) if same else []
 
 
 def _write_json(path: Path, payload: dict) -> None:
