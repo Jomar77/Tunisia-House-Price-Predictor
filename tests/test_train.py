@@ -1,7 +1,7 @@
 """#8: one command rebuilds every artifact from ml/data/data.csv.
 
 Needs the ML dependencies (requirements-ml.txt). CI installs only the runtime and
-test dependencies today, so these tests skip there until #15 adds the model gate.
+test dependencies in the backend job, so these skip there; the model job (#15) runs them.
 """
 import json
 from pathlib import Path
