@@ -77,8 +77,11 @@ def test_committed_artifacts_match_a_fresh_run(run):
     # The shipped model must be rebuildable: rerun `python -m ml.train` after any change to ml/.
     committed_w, fresh_w = load_file(str(ARTIFACTS / MODEL)), load_file(str(run / MODEL))
     for name in ["coef", "intercept"]:
-        # Not byte-equal across machines: BLAS and library versions move the last few bits.
-        np.testing.assert_allclose(committed_w[name], fresh_w[name], rtol=1e-9, atol=0)
+        # Not byte-equal across machines: BLAS and library versions move the last bits. On
+        # Python 3.12 (numpy 2.5, scikit-learn 1.10) GitHub's runners land about 1e-6 relative
+        # from other machines, so this uses the same 1e-6 as the metrics check below. A real
+        # retrain or data change moves the weights by far more.
+        np.testing.assert_allclose(committed_w[name], fresh_w[name], rtol=1e-6, atol=1e-12)
     assert json.loads((ARTIFACTS / "columns.json").read_text(encoding="utf-8")) == json.loads(
         (run / "columns.json").read_text(encoding="utf-8")
     )
