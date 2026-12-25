@@ -99,6 +99,7 @@ jobs:
             echo "health: $status"
             [ "$status" = healthy ] && exit 0
             [ "$status" = unhealthy ] && break
+            [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || break
             sleep 5
           done
           docker logs api
