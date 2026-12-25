@@ -1,10 +1,11 @@
 """Model gate (#15): refuse artifacts that are broken or worse than the model they replace.
 
-Runs with the API's runtime packages only, so CI's backend job can run it:
+Needs only the API's runtime packages (CI's model job runs it):
 
     python -m ml.gate                      # checks artifacts/
-    python -m ml.gate artifacts BASE_DIR   # BASE_DIR holds the base branch's
-                                           # metrics.json and weights
+    python -m ml.gate artifacts BASE_DIR [FRESH_DIR]
+        # BASE_DIR: the base branch's artifacts; FRESH_DIR: the output of
+        # python -m ml.train --baseline BASE_DIR, to check the baseline figures
 
 Exits 1 and prints one line per failure. The scikit-learn parity, and the check
 that metrics.json matches a fresh run, live in tests/test_train.py, which CI's
@@ -33,7 +34,7 @@ def _read(folder: Path, name: str) -> dict:
     return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
-def run_gates(folder: Path, base: Path | None = None) -> list[str]:
+def run_gates(folder: Path, base: Path | None = None, fresh: Path | None = None) -> list[str]:
     folder = Path(folder)
     columns = _read(folder, "columns.json")
     metadata = _read(folder, "model_metadata.json")
@@ -99,6 +100,16 @@ def run_gates(folder: Path, base: Path | None = None) -> list[str]:
             old = _read(base, "metrics.json")["models"]["candidate"]["overall"]["median_abs_pct_error"]
             if new > old:
                 failures.append(f"error: median error {new}% is worse than the base branch's {old}%")
+            # The base model scored on this PR's test rows, which new data can move.
+            same_rows = models["baseline"]["overall"]["median_abs_pct_error"]
+            if new > same_rows:
+                failures.append(f"error: median error {new}% is worse than the base model's {same_rows}% on the same rows")
+            # FRESH is `python -m ml.train --baseline BASE` run by CI: the baseline figures must be real.
+            if fresh is not None:
+                real = _read(Path(fresh), "metrics.json")["models"]["baseline"]["overall"]
+                claimed = models["baseline"]["overall"]
+                if any(not math.isclose(claimed[k], real[k], rel_tol=1e-6) for k in real):
+                    failures.append("error: metrics.json's baseline figures differ from a fresh scoring of the base model")
     else:
         old = models["baseline"]["overall"]["median_abs_pct_error"]
         if new > old:
@@ -109,7 +120,8 @@ def run_gates(folder: Path, base: Path | None = None) -> list[str]:
 def main(argv: list[str]) -> int:
     folder = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parents[1] / "artifacts"
     base = Path(argv[2]) if len(argv) > 2 else None
-    failures = run_gates(folder, base)
+    fresh = Path(argv[3]) if len(argv) > 3 else None
+    failures = run_gates(folder, base, fresh)
     for line in failures:
         print(line)
     print("model gate:", "FAIL" if failures else "pass")
