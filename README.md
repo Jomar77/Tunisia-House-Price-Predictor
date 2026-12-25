@@ -15,7 +15,7 @@ This project follows a **Hexagonal Architecture** (Ports & Adapters) pattern:
 
 ### Prerequisites
 
-- Python 3.11+
+- Python 3.12
 - Node.js 18+
 - npm
 
@@ -163,7 +163,7 @@ Production builds ignore `VITE_API_URL` and call `/api/v1` on their own origin, 
 
 ## 🎯 Future Enhancements
 
-Planned next steps include adding PostgreSQL-backed prediction logging and a dedicated feedback endpoint, finishing Docker-first deployment automation for Railway, extending the retraining pipeline, and evaluating additional models such as Random Forest and XGBoost while preserving the existing inference contract.
+Planned next steps include adding PostgreSQL-backed prediction logging and a dedicated feedback endpoint, extending the retraining pipeline, and evaluating additional models such as Random Forest and XGBoost while preserving the existing inference contract.
 
 ## 📄 License
 
@@ -172,3 +172,7 @@ This repository is licensed under the MIT License. See the LICENSE file for more
 ## 🤝 Contributing
 
 Contributions are welcome! Please feel free to submit a pull request or create an issue.
+
+## Running on the homelab
+
+`deploy/compose.example.yml` shows how the API runs on the host: a pinned image tag, a read-only root filesystem with a small `/tmp`, all capabilities dropped, memory and CPU limits, the readiness health check, and only the external `edge` network (no published ports). Copy it into the host's stack folder by hand, set the tag to the image you built, then `docker compose up -d`. Nothing in this repo deploys it automatically.

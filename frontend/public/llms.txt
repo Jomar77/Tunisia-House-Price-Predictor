@@ -1,6 +1,6 @@
 Tunisia House Price Predictor is a full-stack application that estimates home prices in Tunisia using Safetensors-backed model artifacts. The frontend is built with React and Vite, and the backend is built with FastAPI using a hexagonal architecture. Feature ordering is governed by columns.json.
 
-The production deployment target is Railway, where a single container serves both static frontend assets and backend API endpoints. The system is designed so model loading occurs at application startup and inference remains fast while non-critical persistence writes can run asynchronously.
+The API runs as a Docker container on a homelab server at tunisian-api.jncrd.dev, and the React frontend is hosted on Vercel, which forwards /api/v1 requests to the API. The model loads once at startup, so each prediction is a fast in-memory calculation.
 
 Core API endpoints include health, metadata, and prediction routes under /api/v1. Metadata provides supported locations and model information used by the frontend form. Prediction requests include area, rooms, bathrooms, age, and location.
 

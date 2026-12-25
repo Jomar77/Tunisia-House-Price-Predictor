@@ -3,20 +3,22 @@
 Tunisia house price predictor: FastAPI serving a linear model from safetensors, React frontend on Vercel, API on the homelab.
 
 ## Stack
-- **Backend** (`backend/`): Python 3.11 (Dockerfile and CI), FastAPI + uvicorn. Runtime deps hashed in `requirements.txt` (from `requirements.in` with uv); ML deps in `requirements-ml.txt`.
+- **Backend** (`backend/`): Python 3.12 (Dockerfile, CI and the lock files), FastAPI + uvicorn. Runtime deps hashed in `requirements.txt` (from `requirements.in` with uv); ML deps in `requirements-ml.txt`.
 - **ML** (`ml/`): scikit-learn, pandas, numpy; notebooks and training scripts.
 - **Frontend** (`frontend/`): React 18 + TypeScript + Vite. Vercel rewrites `/api/v1` to the homelab API.
 - Naming: PascalCase components, camelCase TypeScript functions, snake_case Python.
 
 ## Commands
-- Tests: `pytest` (Windows: `py -3 -m pytest`)
+- Setup (Linux): `python3.12 -m venv .venv && . .venv/bin/activate && pip install --require-hashes -r requirements.txt && pip install -r requirements-dev.txt` (as CI does); `pip install -r requirements-ml.txt` to retrain.
+- Tests: `pytest` (Windows: `py -3.12 -m pytest`)
+- Retrain: `python -m ml.train` rewrites everything in `artifacts/`; `tests/test_train.py` fails if the committed artifacts don't match a fresh run.
 - Runtime-only import check: `python -c "import backend.main"`
 - Model gate: `python -m ml.gate` (CI's model job runs it with the base branch's model; fails if the artifacts break or the model gets worse)
 - Frontend: `cd frontend && npm run lint && npm run build`
 - Dev: `npm run dev` (backend + frontend via concurrently)
 
 ## Things Claude gets wrong here
-- Python is 3.11, not 3.14. Don't use 3.12+ syntax in backend code.
+- Python is 3.12, not 3.14. Don't use 3.13+ syntax in backend code.
 - Prices come back in the currency the API says; don't assume EUR or TND in the UI.
 - Deploy order: rebuild the API image before the frontend deploys when the API response changes.
 
