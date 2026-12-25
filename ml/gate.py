@@ -2,11 +2,13 @@
 
 Runs with the API's runtime packages only, so CI's backend job can run it:
 
-    python -m ml.gate            # checks artifacts/
-    python -m ml.gate some/dir
+    python -m ml.gate                      # checks artifacts/
+    python -m ml.gate artifacts BASE_DIR   # BASE_DIR holds the base branch's
+                                           # metrics.json and weights
 
-Exits 1 and prints one line per failure. The scikit-learn parity and the
-retrain reproducibility live in tests/test_train.py, which needs the ML packages.
+Exits 1 and prints one line per failure. The scikit-learn parity, and the check
+that metrics.json matches a fresh run, live in tests/test_train.py, which CI's
+model job runs with the ML packages.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ def _read(folder: Path, name: str) -> dict:
     return json.loads((folder / name).read_text(encoding="utf-8"))
 
 
-def run_gates(folder: Path) -> list[str]:
+def run_gates(folder: Path, base: Path | None = None) -> list[str]:
     folder = Path(folder)
     columns = _read(folder, "columns.json")
     metadata = _read(folder, "model_metadata.json")
@@ -49,6 +51,8 @@ def run_gates(folder: Path) -> list[str]:
     model.load(folder / WEIGHTS)
     vectorizer = FeatureVectorizer(features, numeric)
     locations = vectorizer.get_supported_locations()
+    if not locations:
+        return failures + ["parity: columns.json lists no locations"]
     ranges = metadata["input_ranges"]
     lo = {k: ranges[k]["min"] for k in ("area", "rooms", "bathrooms", "age")}
     hi = {k: ranges[k]["max"] for k in ("area", "rooms", "bathrooms", "age")}
@@ -78,13 +82,24 @@ def run_gates(folder: Path) -> list[str]:
         if any(b < a for a, b in zip(prices, prices[1:])):
             failures.append(f"monotonic: price falls as area grows in {location}")
 
-    # Error: metrics.json describes these weights, and they are no worse than the baseline.
+    # Error: metrics.json describes these weights, and they are no worse than the
+    # model they replace. With BASE that is the base branch's shipped model, scored
+    # by the base branch's own metrics; without it, the baseline in metrics.json.
     models = metrics["models"]
     sha = hashlib.sha256((folder / WEIGHTS).read_bytes()).hexdigest()
+    new = models["candidate"]["overall"]["median_abs_pct_error"]
     if models["candidate"]["weights_sha256"] != sha:
         failures.append("error: metrics.json scores other weights; rerun python -m ml.train")
+    elif base is not None:
+        base = Path(base)
+        base_sha = hashlib.sha256((base / WEIGHTS).read_bytes()).hexdigest()
+        if base_sha != sha:
+            if models["baseline"]["weights_sha256"] != base_sha:
+                failures.append("error: metrics.json's baseline is not the base branch's model; retrain from the base branch")
+            old = _read(base, "metrics.json")["models"]["candidate"]["overall"]["median_abs_pct_error"]
+            if new > old:
+                failures.append(f"error: median error {new}% is worse than the base branch's {old}%")
     else:
-        new = models["candidate"]["overall"]["median_abs_pct_error"]
         old = models["baseline"]["overall"]["median_abs_pct_error"]
         if new > old:
             failures.append(f"error: median error {new}% is worse than the baseline's {old}%")
@@ -93,7 +108,8 @@ def run_gates(folder: Path) -> list[str]:
 
 def main(argv: list[str]) -> int:
     folder = Path(argv[1]) if len(argv) > 1 else Path(__file__).resolve().parents[1] / "artifacts"
-    failures = run_gates(folder)
+    base = Path(argv[2]) if len(argv) > 2 else None
+    failures = run_gates(folder, base)
     for line in failures:
         print(line)
     print("model gate:", "FAIL" if failures else "pass")
