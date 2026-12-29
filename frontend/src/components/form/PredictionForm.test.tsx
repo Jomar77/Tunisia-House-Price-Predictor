@@ -102,3 +102,17 @@ test("FastAPI's validation list also lands on its field, announced, and clears w
   fireEvent.change(rooms, { target: { value: '4' } });
   expect(rooms.getAttribute('aria-invalid')).toBeNull();
 });
+
+test('an API without location_matched (built before #45) still shows the chosen location', async () => {
+  mockApi({
+    status: 200,
+    body: {
+      predicted_price: 318514, currency: 'TND',
+      inputs: { area: 100, rooms: 3, bathrooms: 2, age: 5, location: 'La Marsa' },
+    },
+  });
+  await submit('La Marsa');
+  const result = await screen.findByRole('region', { name: /estimated price/i });
+  expect(result.textContent).toContain('Location: La Marsa');
+  expect(document.body.textContent).not.toMatch(/doesn't know this area/i);
+});

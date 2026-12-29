@@ -87,8 +87,13 @@ export function PredictionForm() {
   const apiError = mutation.error instanceof APIError ? mutation.error : null;
   const fieldError = (field: keyof PredictionRequest) =>
     apiError?.field === field ? apiError.message : null;
+  // An API built before #45 sends no location_matched or location_used, so read a missing
+  // value from the request instead of reporting every area as unknown.
+  const locationMatched = mutation.isSuccess
+    ? (mutation.data.location_matched ?? mutation.data.inputs.location !== 'other')
+    : false;
   const locationNote =
-    mutation.isSuccess && !mutation.data.location_matched
+    mutation.isSuccess && !locationMatched
       ? "The model doesn't know this area, so the estimate uses no specific location."
       : null;
   const describedBy = (field: keyof PredictionRequest) =>
@@ -234,8 +239,8 @@ export function PredictionForm() {
               <li>Bathrooms: {mutation.data.inputs.bathrooms}</li>
               <li>Age: {mutation.data.inputs.age} years</li>
               <li>
-                Location: {mutation.data.location_matched
-                  ? mutation.data.location_used
+                Location: {locationMatched
+                  ? (mutation.data.location_used ?? mutation.data.inputs.location)
                   : 'Other area (estimated without a specific location)'}
               </li>
             </ul>
