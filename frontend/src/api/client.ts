@@ -24,8 +24,9 @@ export interface PredictionResponse {
   price_low: number | null;
   price_high: number | null;
   currency: string;
-  location_used: string;
-  location_matched: boolean;
+  /** Missing from APIs built before #45. */
+  location_used?: string;
+  location_matched?: boolean;
   inputs: {
     area: number;
     rooms: number;
