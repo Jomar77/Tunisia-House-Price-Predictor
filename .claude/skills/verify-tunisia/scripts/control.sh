@@ -38,14 +38,16 @@ up() {
 
   # Each service gets its own session; the PID file holds the group leader's PID
   # (written by the shell that then execs), so `down` can kill exactly that group.
+  # The redirects sit on the whole subshell so no wrapper keeps the caller's
+  # stdout open: `up | tail` used to never return.
   (cd "$REPO" && setsid bash -c 'echo $$ >"$0"; exec "$@"' "$STATE/api.pid" \
-      "$VENV/bin/python" -m uvicorn backend.main:app --host 127.0.0.1 --port "$API_PORT" \
-      >"$STATE/api.log" 2>&1 &)
+      "$VENV/bin/python" -m uvicorn backend.main:app --host 127.0.0.1 --port "$API_PORT" &) \
+      </dev/null >"$STATE/api.log" 2>&1
   # /api/v1/health is readiness: 503 until the model is loaded.
   wait_for "$API/api/v1/health" 60 || { echo "API not ready, see $STATE/api.log" >&2; exit 1; }
 
   (cd "$REPO/frontend" && VITE_API_URL="$API/api/v1" setsid bash -c 'echo $$ >"$0"; exec "$@"' "$STATE/web.pid" \
-      npx vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort >"$STATE/web.log" 2>&1 &)
+      npx vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort &) </dev/null >"$STATE/web.log" 2>&1
   wait_for "$WEB/" 60 || { echo "frontend not ready, see $STATE/web.log" >&2; exit 1; }
   echo "ready: web $WEB  api $API  (logs in $STATE)"
 }
