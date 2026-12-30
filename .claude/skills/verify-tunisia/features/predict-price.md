@@ -26,7 +26,7 @@ Preconditions:
 
 ## Gotchas
 
-- Resizing across 768px clears the result card: `SplitLayout` keys the `PanelGroup` on the breakpoint, so the form remounts and the mutation result is lost (`result.json` records it as a note). Predict again after a resize; don't assert a card survives a resize until that's changed.
+- Resizing across 768px used to clear the result card (a `key` on `PanelGroup` remounted the form); since #60 the card stays. `SplitLayout.test.tsx` covers it.
 - Prices are formatted with the browser locale (`toLocaleString(undefined)`); the Docker Chromium is `en-US`. Under another locale the separators differ.
 - `Predict Price` reads `Predicting...` and is disabled while the request runs; wait for the region, not a sleep.
 - The currency comes from the API (`EUR` today). Never assert `TND`.

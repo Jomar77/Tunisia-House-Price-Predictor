@@ -111,7 +111,8 @@ export function PredictionForm() {
     <div className="prediction-form">
       <h1>Tunisia House Price Predictor</h1>
       
-      <form onSubmit={handleSubmit}>
+      {/* noValidate: the browser's own checks would stop the submit before these messages show. */}
+      <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
           <label htmlFor="area">Area (m²)</label>
           <input
@@ -202,7 +203,7 @@ export function PredictionForm() {
         </div>
 
         {validationError && (
-          <div className="error">
+          <div className="error" role="alert">
             <strong>Error:</strong> {validationError}
           </div>
         )}
