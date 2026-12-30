@@ -72,8 +72,8 @@ def _age_to_number(a: str) -> float | None:
 
 
 def location_counts(df: pd.DataFrame) -> pd.Series:
-    """Listings per location, most first."""
-    return df.groupby("location")["location"].agg("count").sort_values(ascending=False)
+    """Listings per location, most first; ties by name (stable sort over the sorted groupby)."""
+    return df.groupby("location")["location"].agg("count").sort_values(ascending=False, kind="stable")
 
 
 def _drop_na(raw: pd.DataFrame) -> pd.DataFrame:
