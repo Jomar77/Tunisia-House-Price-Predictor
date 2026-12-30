@@ -116,3 +116,18 @@ test('an API without location_matched (built before #45) still shows the chosen 
   expect(result.textContent).toContain('Location: La Marsa');
   expect(document.body.textContent).not.toMatch(/doesn't know this area/i);
 });
+
+test("the form's own messages show: the browser's checks don't block the submit first", async () => {
+  mockApi({ status: 200, body: {} });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PredictionForm />
+    </QueryClientProvider>,
+  );
+  const area = await screen.findByLabelText('Area (m²)');
+  expect(area.closest('form')?.noValidate).toBe(true);
+  fireEvent.change(area, { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Hammamet' } });
+  fireEvent.click(screen.getByRole('button', { name: /predict price/i }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/Area must be between 20 and 22000/);
+});

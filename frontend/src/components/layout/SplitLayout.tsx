@@ -5,12 +5,11 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 export function SplitLayout() {
   // Stack the panels on narrow screens. PanelGroup sets flex-direction inline,
-  // so CSS alone can't switch it.
+  // so CSS alone can't switch it. No key on PanelGroup: a remount would clear the form and its estimate.
   const narrow = useMediaQuery('(max-width: 768px)');
 
   return (
     <PanelGroup
-      key={narrow ? 'vertical' : 'horizontal'}
       direction={narrow ? 'vertical' : 'horizontal'}
       className="split-layout"
     >
