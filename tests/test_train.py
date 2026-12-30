@@ -190,3 +190,15 @@ def test_reference_rows_carry_over_when_the_test_set_is_the_same(tmp_path):
         assert train.main(["--baseline", str(base), "--out", str(out)]) == 0
         fresh = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
         assert fresh.get("references") == expected, case
+
+
+def test_location_counts_break_ties_by_name():
+    # Ties used to come out of the value sort in a platform-dependent order, so a fresh run
+    # on GitHub's runners disagreed with the committed top_locations (Model gate).
+    import pandas as pd
+
+    names = [f"Loc {i:02d}" for i in range(40)]
+    counts = {n: 2 + i % 3 for i, n in enumerate(names)}
+    df = pd.DataFrame({"location": [n for n, c in counts.items() for _ in range(c)]})
+    got = train.location_counts(df.sample(frac=1, random_state=1))
+    assert list(got.index) == sorted(names, key=lambda n: (-counts[n], n))
