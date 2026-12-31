@@ -77,10 +77,9 @@ const journeys = {
     check(/90% range:/.test(r.shown), 'card shows the 90% range');
     check(r.shown.includes('Area: 120 m²') && r.shown.includes('Location: Hammamet'), 'input summary echoes the inputs');
     await shot('predict-1280');
-    // Phone width: crossing 768px remounts the form and drops the result (see Gotchas),
-    // so predict again at 390px rather than resizing an existing result.
+    // Phone width: since #60 crossing 768px keeps the result card; then predict again at 390px.
     await page.setViewportSize({ width: 390, height: 844 });
-    log.steps.push({ note: 'result card still visible after resize to 390px', value: await result().isVisible() });
+    check(await result().isVisible(), 'result card survives the resize to 390px');
     await fill();
     const phone = await predictAt('Hammamet');
     check(phone.got.predicted_price === r.got.predicted_price, 'same inputs at 390px give the same estimate');
@@ -124,7 +123,9 @@ const journeys = {
     const area = page.getByLabel('Area (m²)', { exact: true });
     const msg = await area.evaluate((el) => el.validationMessage);
     check(log.network.filter((n) => n.url.endsWith('/predict')).length === before, 'no /predict request for area 10');
-    check(msg.length > 0 && (await area.getAttribute('min')) === '51', 'browser blocks area below the trained min (51)', msg);
+    check(msg.length > 0 && (await area.getAttribute('min')) === '51', 'area input carries the trained min (51)', msg);
+    const areaAlert = await page.getByRole('alert').allInnerTexts();
+    check(areaAlert.some((t) => t.includes('Area must be between')), 'form shows its own area message', areaAlert);
     await shot('validation-area');
     await fill();
     await page.getByLabel('Location', { exact: true }).selectOption({ label: 'Select a location...' });
@@ -133,6 +134,8 @@ const journeys = {
     const locMsg = await page.getByLabel('Location', { exact: true }).evaluate((el) => el.validationMessage);
     check(locMsg.length > 0 && log.network.filter((n) => n.url.endsWith('/predict')).length === before,
       'empty location blocks submit, no request', locMsg);
+    const locAlert = await page.getByRole('alert').allInnerTexts();
+    check(locAlert.some((t) => t.includes('Please select a location.')), 'form shows its own location message', locAlert);
     await shot('validation-location');
   },
 

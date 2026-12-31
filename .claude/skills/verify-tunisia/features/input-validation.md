@@ -18,8 +18,8 @@ Preconditions:
 
 - Baseline from the README; `/api/v1/metadata` `input_ranges.area.min` is 51.
 
-- **Area too small.** Area `10`, location `Hammamet`, press `Predict Price`. Run `control.sh drive validation`. The `Area (m²)` input has `min="51"` and a non-empty `validationMessage` (Chromium: `Value must be greater than or equal to 51.`); `network.json` has no `/predict` call.
-- **No location.** Valid numbers, location `Select a location...`, press `Predict Price`. The select's `validationMessage` is non-empty (`Please select an item in the list.`); still no `/predict` call.
+- **Area too small.** Area `10`, location `Hammamet`, press `Predict Price`. Run `control.sh drive validation`. The `Area (m²)` input has `min="51"` and an alert with `Area must be between 51 and 1120.`; `network.json` has no `/predict` call.
+- **No location.** Valid numbers, location `Select a location...`, press `Predict Price`. An alert reads `Please select a location.`; still no `/predict` call.
 - **Proof.** `validation-area.png`, `validation-location.png` (+ `.aria.txt`) and `result.json`.
 
 ## Gotchas
