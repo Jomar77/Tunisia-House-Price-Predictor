@@ -21,7 +21,7 @@ Preconditions:
 
 - **Fill and submit.** Area `120`, rooms `3`, bathrooms `2`, age `5`, location `Hammamet`, press `Predict Price`. Run `control.sh drive predict`. `network.json` has one `/predict` POST whose request carries exactly those values.
 - **Card.** The `Estimated price` region shows the API's `currency` and `predicted_price` rounded with thousands separators, a `90% range:` line with `price_low < predicted_price < price_high`, and `Area: 120 m²` ... `Location: Hammamet`.
-- **Phone width.** The journey resizes to 390x844, submits the same inputs again and gets the same estimate.
+- **Phone width.** The journey resizes to 390x844, checks the card is still there, submits the same inputs again and gets the same estimate.
 - **Proof.** `predict-1280.png` and `predict-390.png` (+ `.aria.txt`) show the card; `result.json` is `ok: true`.
 
 ## Gotchas
