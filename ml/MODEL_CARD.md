@@ -46,7 +46,7 @@ Cleaning, in order (`ml/train.py`):
 2. Drop implausible rows: under 29.33 m² per room, or at least two more bathrooms than rooms. Turn age ranges such as `10-20` into their midpoint, and drop rows whose age can't be read as a number.
 3. Drop duplicate listings (same price, location, area and rooms).
 4. Split 80/20 with `random_state=10`, before any rule that looks at prices.
-5. On the training rows only: bucket rare locations into `other`, drop price-per-m² outliers per location, and drop listings priced per m² below the same location with one room fewer.
+5. On the training rows only: bucket rare locations into `other`, drop price-per-m² outliers (outside the mean ± 1 standard deviation) per location, and drop listings priced per m² below the mean for the same location with one room fewer, where that group has more than 5 listings.
 
 The test rows are never filtered on price.
 
@@ -112,7 +112,7 @@ Many locations have under 15 test rows, so their figures are noisy.
 - **Asking prices, not sales.** Listings can sit well above what a house sells for.
 - **Fixed exchange rate.** Prices use 0.31 EUR per TND and are not adjusted for inflation or market change since the listings were collected.
 - **Location coverage.** Only 40 named locations have their own column. Every other area is priced as one shared `other` group, so a house there gets no local adjustment.
-- **Upmarket areas are weakest.** Gammarth, La Marsa and El Menzah 9 have the biggest errors in euros, and the 90% range misses more often there. Le Bardo has the biggest error in percent, from only 4 test rows.
+- **Some areas are much weaker.** The dearest areas have the biggest errors in euros, and in a few locations the 90% range misses far more often than 1 in 10. The by-location table shows which.
 - **Few features.** No condition, land size, view, garage or exact position, though some of these are in the raw data.
 
 ## How to use

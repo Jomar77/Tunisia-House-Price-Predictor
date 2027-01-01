@@ -36,11 +36,12 @@ def test_every_location_row_matches():
         expected = (f"| {loc} | {s['n_rows']} | {s['median_abs_pct_error']:.1f}% | {eur(s['mae'])} | "
                     f"{pct(s['share_within_20_pct'])} | {pct(coverage[loc]['coverage'])} |")
         assert rows.get(loc) == expected
+    assert set(rows) == set(SHIPPED["by_location"])
 
 
 def test_training_facts_match():
     assert f"{META['n_training_rows']:,} training rows" in CARD
-    assert f"{META['n_features']} features" in CARD
+    assert re.search(rf"\b{META['n_features']} features", CARD)
     assert f"alpha {META['model']['alpha']}" in CARD
     for name, r in META["input_ranges"].items():
         assert re.search(rf"\| {name}[^|]* \| {r['min']:g} \| {r['max']:g} \|", CARD), name
@@ -65,8 +66,8 @@ def test_reference_model_rows_match():
 def test_counts_match():
     t = METRICS["test_set"]
     cols = json.loads((ROOT / "artifacts" / "columns.json").read_text(encoding="utf-8"))["data_columns"]
-    assert f"{t['n_rows'] + t['n_rows_outside_input_ranges']} held-out test rows" in CARD
-    assert f"{META['n_features'] + 1} numbers" in CARD
+    assert re.search(rf"\b{t['n_rows'] + t['n_rows_outside_input_ranges']} held-out test rows", CARD)
+    assert re.search(rf"\b{META['n_features'] + 1} numbers", CARD)
     assert f"Only {len(cols) - len(META['numeric_features']) - 1} named locations" in CARD
 
 
