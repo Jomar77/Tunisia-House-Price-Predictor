@@ -37,6 +37,7 @@ Out of scope: valuations, lending, tax, insurance or any decision about a real s
 ## Training data
 
 - **File:** `ml/data/data.csv` in the GitHub repo, 8,129 Tunisian property listings, added to the repo in February 2023.
+- **Source:** a Kaggle dataset of Tunisian property listings. Dataset link and licence: to be added.
 - **Prices:** listing (asking) prices, not sale prices. Converted to EUR at the fixed rate the dataset was built with, 0.31 EUR per TND.
 - **After cleaning:** 1,066 training rows and 537 held-out test rows.
 
