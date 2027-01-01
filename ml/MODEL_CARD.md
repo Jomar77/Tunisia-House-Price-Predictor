@@ -37,7 +37,8 @@ Out of scope: valuations, lending, tax, insurance or any decision about a real s
 ## Training data
 
 - **File:** `ml/data/data.csv` in the GitHub repo, 8,129 Tunisian property listings, added to the repo in February 2023.
-- **Source:** a Kaggle dataset of Tunisian property listings. Dataset link and licence: to be added. The MIT licence on this card is the repo's and grants no rights to the listings themselves.
+- **Source:** the Kaggle community competition [Tunisian House prices prediction](https://www.kaggle.com/competitions/tunisian-house-prices-prediction/data).
+- **Data licence:** Kaggle lists it as "Subject to Competition Rules", and the competition's rules page holds only Kaggle's placeholder text, so no rule grants or forbids reuse of the data or of models trained on it. Kaggle's own terms of use still apply. The MIT licence on this card is the repo's and grants no rights to the listings themselves.
 - **Prices:** listing (asking) prices, not sale prices. Converted to EUR at the fixed rate the dataset was built with, 0.31 EUR per TND.
 - **After cleaning:** 1,066 training rows and 537 held-out test rows.
 
