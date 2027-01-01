@@ -74,6 +74,7 @@ When the API response changes, rebuild the API before the frontend deploys.
 ## More docs
 
 - `PLAN.md`: what's done and what's open.
+- `ml/MODEL_CARD.md`: the model card: what the model is for, its scores and its limits.
 - `docs/`: test plan and implementation notes.
 - `CLAUDE.md`: conventions for AI-assisted work on this repo.
 
