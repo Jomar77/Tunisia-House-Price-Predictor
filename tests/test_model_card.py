@@ -1,6 +1,8 @@
 """#14: the model card's numbers match artifacts/metrics.json, so a retrain can't leave it stale."""
 import json
+import math
 import re
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,3 +49,44 @@ def test_training_facts_match():
 def test_listed_files_exist():
     for name in re.findall(r"^\| `([\w.]+)` \|", CARD, re.M):
         assert (ROOT / "artifacts" / name).exists(), name
+
+
+def test_reference_model_rows_match():
+    names = {"ridge_log_without_age": "Ridge without age", "boosted_trees_log": "Boosted trees (scikit-learn defaults)"}
+    for e in METRICS["experiments"]:
+        o = e["overall"]
+        assert f"| {names[e['name']]} | {o['median_abs_pct_error']:.1f}% | {eur(o['mae'])} | {pct(o['share_within_20_pct'])} |" in CARD
+    (t,) = METRICS["references"]
+    o = t["overall"]
+    label = f"TabPFN v2 (offline, about {t['seconds']['per_single_prediction']:.0f} s per prediction on CPU)"
+    assert f"| {label} | {o['median_abs_pct_error']:.1f}% | {eur(o['mae'])} | {pct(o['share_within_20_pct'])} |" in CARD
+
+
+def test_counts_match():
+    t = METRICS["test_set"]
+    cols = json.loads((ROOT / "artifacts" / "columns.json").read_text(encoding="utf-8"))["data_columns"]
+    assert f"{t['n_rows'] + t['n_rows_outside_input_ranges']} held-out test rows" in CARD
+    assert f"{META['n_features'] + 1} numbers" in CARD
+    assert f"Only {len(cols) - len(META['numeric_features']) - 1} named locations" in CARD
+
+
+def _weights():
+    """Parse the safetensors file by hand: 8-byte header length, JSON header, little-endian float64 data."""
+    raw = (ROOT / "artifacts" / "tunisia_home_prices_model.safetensors").read_bytes()
+    n = struct.unpack("<Q", raw[:8])[0]
+    header, data = json.loads(raw[8:8 + n]), raw[8 + n:]
+    return {k: struct.unpack(f"<{v['shape'][0]}d", data[slice(*v["data_offsets"])])
+            for k, v in header.items() if k != "__metadata__"}
+
+
+def test_usage_example_output_matches():
+    w = _weights()
+    cols = json.loads((ROOT / "artifacts" / "columns.json").read_text(encoding="utf-8"))["data_columns"]
+    x = [0.0] * len(cols)
+    for name, value in {"area": 150, "rooms": 4, "bathrooms": 2, "age": 10, "La Marsa": 1}.items():
+        x[cols.index(name)] = value
+    price = math.exp(sum(a * b for a, b in zip(x, w["coef"])) + w["intercept"][0])
+    r = META["price_interval"]
+    expected = (round(price), round(price * math.exp(r["log_residual_low"])), round(price * math.exp(r["log_residual_high"])))
+    assert 'print(estimate(150, 4, 2, 10, "La Marsa"))' in CARD
+    assert f"# {expected} EUR" in CARD

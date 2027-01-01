@@ -16,15 +16,15 @@ tags:
 
 A ridge regression that estimates the asking price of a house in Tunisia, in euros, from its area, rooms, bathrooms, age and location, with a 90% price range. It is the model behind [tunisian.jncrd.dev](https://tunisian.jncrd.dev/). Code, data and training: [github.com/Jomar77/Tunisia-House-Price-Predictor](https://github.com/Jomar77/Tunisia-House-Price-Predictor).
 
-Treat an estimate as a rough guide, not a valuation. About 4 in 10 estimates land within 20% of the listed price.
+Treat an estimate as a rough guide, not a valuation: the scores below show how far off it tends to be.
 
 ## Model details
 
 - **Type:** ridge regression on log(price), penalty picked by leave-one-out from a fixed list (alpha 0.3 in this build).
 - **Inputs:** 45 features. Four numbers (`area` in m², `rooms`, `bathrooms`, `age` in years), then one column per location. Locations with more than 10 training listings get their own column; the rest share `other`.
 - **Output:** log(price in EUR). Take `exp()` for the estimate.
-- **Weights:** 46 numbers (`coef`, shape 45, and `intercept`, shape 1) in float64 safetensors. No pickle, no framework needed beyond numpy.
-- **Price range:** the estimate times `exp(log_residual_low)` and `exp(log_residual_high)` from `model_metadata.json`, split-conformal quantiles (roughly the 5th and 95th percentiles, with the finite-sample correction) of 5-fold out-of-fold log residuals on the training rows before the price filters. One range for every location.
+- **Weights:** 46 numbers (`coef`, shape 45, and `intercept`, shape 1) in float64 safetensors. No pickle and no ML framework: numpy and `safetensors` load it.
+- **Price range:** the estimate times `exp(log_residual_low)` and `exp(log_residual_high)` from `model_metadata.json`, conformal quantiles (roughly the 5th and 95th percentiles, with the finite-sample correction) of 5-fold out-of-fold log residuals, from training rows inside the input ranges and before the price filters. One range for every location.
 - **Training is reproducible:** `python -m ml.train` with fixed seeds rebuilds byte-identical weights.
 
 ## Intended use
@@ -43,7 +43,7 @@ Out of scope: valuations, lending, tax, insurance or any decision about a real s
 Cleaning, in order (`ml/train.py`):
 
 1. Drop rows missing any kept column, and rows whose EUR and TND prices disagree with the fixed rate.
-2. Drop implausible rows: under 29.33 m² per room, or at least two more bathrooms than rooms. Turn age ranges such as `10-20` into their midpoint.
+2. Drop implausible rows: under 29.33 m² per room, or at least two more bathrooms than rooms. Turn age ranges such as `10-20` into their midpoint, and drop rows whose age can't be read as a number.
 3. Drop duplicate listings (same price, location, area and rooms).
 4. Split 80/20 with `random_state=10`, before any rule that looks at prices.
 5. On the training rows only: bucket rare locations into `other`, drop price-per-m² outliers per location, and drop listings priced per m² below the same location with one room fewer.
@@ -112,7 +112,7 @@ Many locations have under 15 test rows, so their figures are noisy.
 - **Asking prices, not sales.** Listings can sit well above what a house sells for.
 - **Fixed exchange rate.** Prices use 0.31 EUR per TND and are not adjusted for inflation or market change since the listings were collected.
 - **Location coverage.** Only 40 named locations have their own column. Every other area is priced as one shared `other` group, so a house there gets no local adjustment.
-- **Upmarket areas are weakest.** Gammarth, La Marsa and El Menzah 9 have the biggest errors, and the 90% range misses more often there.
+- **Upmarket areas are weakest.** Gammarth, La Marsa and El Menzah 9 have the biggest errors in euros, and the 90% range misses more often there. Le Bardo has the biggest error in percent, from only 4 test rows.
 - **Few features.** No condition, land size, view, garage or exact position, though some of these are in the raw data.
 
 ## How to use
@@ -133,6 +133,7 @@ cols = json.load(open(get("columns.json")))["data_columns"]
 meta = json.load(open(get("model_metadata.json")))
 
 def estimate(area, rooms, bathrooms, age, location):
+    # The live API refuses inputs outside meta["input_ranges"]; check them first for the same behaviour.
     x = np.zeros(len(cols))
     for name, value in {"area": area, "rooms": rooms, "bathrooms": bathrooms, "age": age}.items():
         x[cols.index(name)] = value
