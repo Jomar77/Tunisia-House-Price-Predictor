@@ -45,7 +45,7 @@ Cleaning, in order (`ml/train.py`):
 1. Drop rows missing any kept column, and rows whose EUR and TND prices disagree with the fixed rate.
 2. Drop implausible rows: under 29.33 m² per room, or at least two more bathrooms than rooms. Turn age ranges such as `10-20` into their midpoint, and drop rows whose age can't be read as a number.
 3. Drop duplicate listings (same price, location, area and rooms).
-4. Split 80/20 with `random_state=10`, before any rule that looks at prices.
+4. Split 80/20 with `random_state=10`, before any rule that learns from prices. Steps 1 to 3 are fixed rules, so no threshold comes from the test rows.
 5. On the training rows only: bucket rare locations into `other`, drop price-per-m² outliers (outside the mean ± 1 standard deviation) per location, and drop listings priced per m² below the mean for the same location with one room fewer, where that group has more than 5 listings.
 
 The test rows are never filtered on price.
@@ -133,9 +133,11 @@ cols = json.load(open(get("columns.json")))["data_columns"]
 meta = json.load(open(get("model_metadata.json")))
 
 def estimate(area, rooms, bathrooms, age, location):
-    # The live API refuses inputs outside meta["input_ranges"]; check them first for the same behaviour.
     x = np.zeros(len(cols))
     for name, value in {"area": area, "rooms": rooms, "bathrooms": bathrooms, "age": age}.items():
+        lo, hi = meta["input_ranges"][name]["min"], meta["input_ranges"][name]["max"]
+        if not lo <= value <= hi:  # the live API refuses these too
+            raise ValueError(f"{name} must be between {lo:g} and {hi:g}")
         x[cols.index(name)] = value
     x[cols.index(location if location in cols else "other")] = 1.0
     price = math.exp(x @ w["coef"] + w["intercept"][0])
